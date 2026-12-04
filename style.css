@@ -3295,3 +3295,715 @@ body{
 
     text-align:center;
 }
+
+/* ================== ADMIN PROFILE ================== */
+
+body.admin-profile-page {
+    background-color: #fafafa;
+    color: #2b2b2b;
+    min-height: 100vh;
+}
+
+.admin-topbar {
+    background-color: #7d3642;
+    padding: 12px 0;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+
+.admin-topbar-container {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.admin-search-box {
+    background-color: #ffffff;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    height: 36px;
+    width: 100%;
+    max-width: 520px;
+    gap: 10px;
+}
+
+.admin-search-box i {
+    color: #9e9e9e;
+    font-size: 14px;
+}
+
+.admin-search-box input {
+    border: none;
+    outline: none;
+    width: 100%;
+    font-size: 13px;
+    color: #333333;
+    background: transparent;
+}
+
+.admin-search-box input::placeholder {
+    color: #a3a3a3;
+}
+
+.admin-topbar-icons {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+
+.admin-icon-btn {
+    color: #ffffff;
+    font-size: 18px;
+    text-decoration: none;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.2s ease;
+}
+
+.admin-icon-btn:hover {
+    opacity: 0.8;
+}
+
+.admin-notif-btn::after {
+    content: "";
+    width: 6px;
+    height: 6px;
+    background-color: #ffffff;
+    border-radius: 50%;
+    position: absolute;
+    top: 1px;
+    right: 0;
+}
+
+.admin-container {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 28px 24px 60px;
+}
+
+.admin-card {
+    background-color: #ffffff;
+    border: 1px solid #efeaec;
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+}
+
+/* Profile Card */
+.admin-profile-card {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 18px 22px;
+    margin-bottom: 18px;
+}
+
+.admin-avatar {
+    position: relative;
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    border: 2px solid #7d3642;
+    background-color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.admin-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: 50%;
+    padding: 4px;
+}
+
+.admin-verified-badge {
+    position: absolute;
+    bottom: -1px;
+    right: -1px;
+    width: 18px;
+    height: 18px;
+    background-color: #2563eb;
+    color: #ffffff;
+    border: 2px solid #ffffff;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+}
+
+.admin-profile-info h1 {
+    font-size: 16px;
+    font-weight: 600;
+    color: #222222;
+    line-height: 1.3;
+    margin-bottom: 4px;
+}
+
+.admin-role-badge {
+    display: inline-block;
+    background-color: #f5e6e8;
+    color: #8b3a46;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 10px;
+    border-radius: 12px;
+}
+
+/* Stats Grid */
+.admin-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.admin-stat-card {
+    text-align: center;
+    padding: 18px 16px;
+}
+
+.admin-stat-number {
+    font-size: 18px;
+    font-weight: 700;
+    color: #7d3642;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+}
+
+.admin-star-icon {
+    color: #d9a12b;
+    font-size: 13px;
+}
+
+.admin-stat-label {
+    font-size: 11.5px;
+    color: #6b6b6b;
+    margin-top: 3px;
+}
+
+/* Section Title */
+.admin-section {
+    margin-bottom: 24px;
+}
+
+.admin-section-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: #2b2b2b;
+    margin-bottom: 12px;
+}
+
+/* Informasi Toko */
+.admin-info-card {
+    overflow: hidden;
+}
+
+.admin-info-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 16px 20px;
+    border-bottom: 1px solid #f2eff0;
+}
+
+.admin-info-item:last-child {
+    border-bottom: none;
+}
+
+.admin-info-icon {
+    color: #7d3642;
+    font-size: 16px;
+    width: 22px;
+    text-align: center;
+    margin-top: 2px;
+    flex-shrink: 0;
+}
+
+.admin-info-label {
+    display: block;
+    font-size: 10px;
+    font-weight: 600;
+    color: #7d3642;
+    letter-spacing: 0.4px;
+    margin-bottom: 3px;
+}
+
+.admin-info-value {
+    font-size: 13.5px;
+    color: #2b2b2b;
+    line-height: 1.45;
+}
+
+/* Menu Cards */
+.admin-menu-card {
+    overflow: hidden;
+}
+
+.admin-menu-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 15px 20px;
+    text-decoration: none;
+    color: #333333;
+    border-bottom: 1px solid #f3f0f1;
+    transition: background-color 0.2s ease;
+}
+
+.admin-menu-item:last-child {
+    border-bottom: none;
+}
+
+.admin-menu-item:hover {
+    background-color: #fcf8f9;
+}
+
+.admin-menu-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.admin-menu-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background-color: #f8eff0;
+    color: #7d3642;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    flex-shrink: 0;
+}
+
+.admin-menu-left span {
+    font-size: 14px;
+    font-weight: 400;
+}
+
+.admin-menu-arrow {
+    color: #7d3642;
+    font-size: 12px;
+}
+
+/* Logout */
+.admin-logout-item {
+    color: #c83e4d;
+}
+
+.admin-logout-item .admin-menu-left span {
+    font-weight: 500;
+}
+
+.admin-logout-icon {
+    background-color: #fdf0f1;
+    color: #c83e4d;
+}
+
+.admin-logout-item:hover {
+    background-color: #fff6f7;
+}
+
+@media (max-width: 640px) {
+    .admin-topbar-container,
+    .admin-container {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+
+    .admin-stats-grid {
+        gap: 10px;
+    }
+
+    .admin-stat-card {
+        padding: 14px 8px;
+    }
+}
+
+/* ================== CUSTOMER PROFILE ================== */
+
+body.customer-profile-page {
+    background-color: #ffffff;
+    color: #2b2b2b;
+    min-height: 100vh;
+}
+
+.customer-container {
+    max-width: 680px;
+    margin: 45px auto 70px;
+    padding: 0 20px;
+}
+
+/* Profile Hero Card */
+.customer-hero-card {
+    background-color: #ffffff;
+    border-radius: 16px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.06);
+    padding: 1px 24px 28px;
+    text-align: center;
+    margin-bottom: 26px;
+}
+
+.customer-avatar {
+    position: relative;
+    width: 112px;
+    height: 112px;
+    border-radius: 50%;
+    border: 3px solid #8a303f;
+    background-color: #ffffff;
+    margin: -22px auto 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.customer-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 50%;
+}
+
+.customer-edit-avatar {
+    position: absolute;
+    bottom: 4px;
+    right: 4px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background-color: #8a303f;
+    color: #ffffff;
+    border: 2px solid #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+}
+
+.customer-edit-avatar:hover {
+    background-color: #6e2230;
+}
+
+.customer-name {
+    font-size: 16px;
+    font-weight: 500;
+    color: #2b2b2b;
+    margin-bottom: 8px;
+}
+
+.customer-badge {
+    display: inline-block;
+    background-color: #8a303f;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 5px 22px;
+    border-radius: 20px;
+}
+
+/* Section Headers */
+.customer-section {
+    margin-bottom: 24px;
+}
+
+.customer-section-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #222222;
+    margin-bottom: 12px;
+}
+
+.customer-section-title-muted {
+    font-size: 13.5px;
+    font-weight: 500;
+    color: #4a4a4a;
+    margin-bottom: 12px;
+}
+
+.customer-section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.customer-section-header .customer-section-title {
+    margin-bottom: 0;
+}
+
+.customer-link-all {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #1a66cc;
+    text-decoration: none;
+}
+
+.customer-link-all:hover {
+    text-decoration: underline;
+}
+
+/* Informasi Pribadi Grid */
+.customer-info-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+.customer-info-box {
+    background-color: #ffffff;
+    border: 1px solid #ecdce0;
+    border-radius: 12px;
+    padding: 14px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.customer-info-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background-color: #f5eaec;
+    color: #8a303f;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+}
+
+.customer-info-content {
+    min-width: 0;
+}
+
+.customer-info-label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    color: #8a303f;
+    margin-bottom: 2px;
+}
+
+.customer-info-value {
+    font-size: 11px;
+    color: #333333;
+    word-break: break-word;
+    line-height: 1.35;
+}
+
+/* Alamat Saya Card */
+.customer-address-card {
+    background-color: #ffffff;
+    border: 1px solid #ecdce0;
+    border-radius: 12px;
+    padding: 16px 18px;
+}
+
+.customer-address-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    gap: 12px;
+}
+
+.customer-address-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #2b2b2b;
+}
+
+.customer-address-title i {
+    color: #8a303f;
+    font-size: 14px;
+}
+
+.customer-utama-badge {
+    background-color: #f5e8eb;
+    color: #8a303f;
+    font-size: 9.5px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 5px;
+    letter-spacing: 0.3px;
+}
+
+.customer-edit-address {
+    color: #8a303f;
+    font-size: 12.5px;
+    font-weight: 500;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+}
+
+.customer-edit-address:hover {
+    text-decoration: underline;
+}
+
+.customer-address-text {
+    font-size: 12.5px;
+    color: #333333;
+    line-height: 1.6;
+}
+
+/* Pengaturan Akun Card */
+.customer-settings-card {
+    background-color: #ffffff;
+    border: 1px solid #d9d9d9;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.customer-menu-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    text-decoration: none;
+    color: #333333;
+    border-bottom: 1px solid #e6e6e6;
+    transition: background-color 0.2s ease;
+}
+
+.customer-menu-item:last-child {
+    border-bottom: none;
+}
+
+.customer-menu-item:hover {
+    background-color: #fafafa;
+}
+
+.customer-menu-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.customer-menu-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background-color: #eeeeee;
+    color: #333333;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+}
+
+.customer-menu-left span {
+    font-size: 13px;
+    font-weight: 400;
+}
+
+.customer-menu-arrow {
+    color: #777777;
+    font-size: 12px;
+}
+
+/* Keluar */
+.customer-logout-item {
+    color: #d12c38;
+}
+
+.customer-logout-item .customer-menu-icon {
+    background-color: #fff2f2;
+    color: #d12c38;
+}
+
+.customer-logout-item .customer-menu-arrow {
+    color: #d12c38;
+}
+
+.customer-logout-item:hover {
+    background-color: #fff8f8;
+}
+
+@media (max-width: 640px) {
+    .customer-info-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ================== PROFILE DROPDOWN (NO JS) ================== */
+
+.profile-dropdown {
+    position: relative;
+    z-index: 1000;
+}
+
+.profile-dropdown summary {
+    list-style: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+}
+
+.profile-dropdown summary::-webkit-details-marker {
+    display: none;
+}
+
+.profile-dropdown-menu {
+    position: absolute;
+    top: 46px;
+    right: 0;
+    width: 170px;
+    background-color: #ffffff;
+    border: 1px solid #ecdce0;
+    border-radius: 12px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+    overflow: hidden;
+    z-index: 1001;
+}
+
+.profile-dropdown-menu a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 500;
+    color: #333333;
+    transition: background-color 0.2s ease;
+}
+
+.profile-dropdown-menu a:hover {
+    background-color: #fcf5f7;
+    color: #8a303f;
+}
+
+.profile-dropdown-menu a.logout-link {
+    color: #d12c38;
+    border-top: 1px solid #f2e8eb;
+}
+
+.profile-dropdown-menu a.logout-link:hover {
+    background-color: #fff5f5;
+    color: #b51f2b;
+}

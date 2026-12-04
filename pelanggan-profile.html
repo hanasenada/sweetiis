@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profile Pelanggan - Sweetiis</title>
+
+    <link rel="stylesheet" href="style.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
+        rel="stylesheet">
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+
+<body class="customer-profile-page">
+
+    <nav>
+        <div class="logo">
+            <img src="images/logo sweetii.png" alt="Sweetiis Logo">
+        </div>
+
+        <ul>
+            <li><a href="index.html">Home</a></li>
+            <li><a href="about.html">About Us</a></li>
+            <li><a href="products.html">Products</a></li>
+            <li><a href="contact-us.html">Contact Us</a></li>
+        </ul>
+
+        <div class="icons">
+            <a href="products.html">
+                <img class="search-icon" src="images/search.png" alt="Search">
+            </a>
+
+            <a href="cart.html">
+                <img class="cart-icon" src="images/cart.png" alt="Cart">
+            </a>
+
+            <details class="profile-dropdown">
+                <summary>
+                    <img class="profile-icon" src="images/person-circle 2.png" alt="Profile">
+                </summary>
+
+                <div class="profile-dropdown-menu">
+                    <a href="pelanggan-profile.html">
+                        <i class="fa-regular fa-user"></i>
+                        Profile
+                    </a>
+                    <a href="signin.html" class="logout-link">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                        Log Out
+                    </a>
+                </div>
+            </details>
+        </div>
+    </nav>
+
+    <main class="customer-container">
+
+        <section class="customer-hero-card">
+            <div class="customer-avatar">
+                <a href="#" class="customer-edit-avatar" title="Ubah Foto Profil">
+                    <i class="fa-solid fa-pen"></i>
+                </a>
+            </div>
+
+            <h1 class="customer-name">Cheryl Elby</h1>
+            <span class="customer-badge">Pelanggan Setia</span>
+        </section>
+
+        <section class="customer-section">
+            <h2 class="customer-section-title">Informasi Pribadi</h2>
+
+            <div class="customer-info-grid">
+                <div class="customer-info-box">
+                    <div class="customer-info-icon">
+                        <i class="fa-regular fa-envelope"></i>
+                    </div>
+                    <div class="customer-info-content">
+                        <span class="customer-info-label">Email</span>
+                        <p class="customer-info-value">cheryl.elby@gmail.com</p>
+                    </div>
+                </div>
+
+                <div class="customer-info-box">
+                    <div class="customer-info-icon">
+                        <i class="fa-solid fa-phone"></i>
+                    </div>
+                    <div class="customer-info-content">
+                        <span class="customer-info-label">No. Tlpn</span>
+                        <p class="customer-info-value">087757199244</p>
+                    </div>
+                </div>
+
+                <div class="customer-info-box">
+                    <div class="customer-info-icon">
+                        <i class="fa-regular fa-user"></i>
+                    </div>
+                    <div class="customer-info-content">
+                        <span class="customer-info-label">Jenis Kelamin</span>
+                        <p class="customer-info-value">Perempuan</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="customer-section">
+            <div class="customer-section-header">
+                <h2 class="customer-section-title">Alamat Saya</h2>
+                <a href="#" class="customer-link-all">Lihat Semua</a>
+            </div>
+
+            <div class="customer-address-card">
+                <div class="customer-address-top">
+                    <div class="customer-address-title">
+                        <i class="fa-solid fa-house"></i>
+                        <span>Rumah Utama</span>
+                        <span class="customer-utama-badge">UTAMA</span>
+                    </div>
+
+                    <a href="#" class="customer-edit-address">
+                        <i class="fa-solid fa-location-dot"></i>
+                        Ubah
+                    </a>
+                </div>
+
+                <p class="customer-address-text">
+                    Jl. Kebon Jeruk No. 45, RT 05/RW 03. Kelurahan Palmerah,<br>
+                    Kecamatan Palmerah, Jakarta Barat, DKI Jakarta 11480
+                </p>
+            </div>
+        </section>
+
+        <section class="customer-section">
+            <h2 class="customer-section-title-muted">Pengaturan Akun</h2>
+
+            <div class="customer-settings-card">
+                <a href="order-status.html" class="customer-menu-item">
+                    <div class="customer-menu-left">
+                        <div class="customer-menu-icon">
+                            <i class="fa-solid fa-receipt"></i>
+                        </div>
+                        <span>Riwayat Pesanan</span>
+                    </div>
+                    <i class="fa-solid fa-chevron-right customer-menu-arrow"></i>
+                </a>
+
+                <a href="#" class="customer-menu-item">
+                    <div class="customer-menu-left">
+                        <div class="customer-menu-icon">
+                            <i class="fa-solid fa-ticket"></i>
+                        </div>
+                        <span>Voucher Saya</span>
+                    </div>
+                    <i class="fa-solid fa-chevron-right customer-menu-arrow"></i>
+                </a>
+
+                <a href="contact-us.html" class="customer-menu-item">
+                    <div class="customer-menu-left">
+                        <div class="customer-menu-icon">
+                            <i class="fa-regular fa-circle-question"></i>
+                        </div>
+                        <span>Pusat Bantuan</span>
+                    </div>
+                    <i class="fa-solid fa-chevron-right customer-menu-arrow"></i>
+                </a>
+
+                <a href="signin.html" class="customer-menu-item customer-logout-item">
+                    <div class="customer-menu-left">
+                        <div class="customer-menu-icon">
+                            <i class="fa-solid fa-right-from-bracket"></i>
+                        </div>
+                        <span>Keluar</span>
+                    </div>
+                    <i class="fa-solid fa-chevron-right customer-menu-arrow"></i>
+                </a>
+            </div>
+        </section>
+
+    </main>
+
+</body>
+
+</html>
