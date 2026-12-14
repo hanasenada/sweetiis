@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <!-- Hanya bisa dibuka setelah login Admin (lihat ../admin-auth.js) -->
+    <script src="../admin-auth.js?v=3" data-admin-guard></script>
+    <script src="../toast.js?v=3" defer></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Sweetiis Admin</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="dashboard.css">
+    <link rel="stylesheet" href="products.css">
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body class="db-body" data-admin-page="dashboard" data-admin-title="Dashboard">
+
+    <aside class="db-sidebar" id="dbSidebar"></aside>
+    <div class="db-overlay" id="dbOverlay"></div>
+
+    <div class="db-main">
+        <header class="db-topbar" id="dbTopbar"></header>
+
+        <main class="db-content ad-content">
+
+            <section class="ad-page-head">
+                <div class="db-heading">
+                    <h1>Overview</h1>
+                    <p>Ringkasan toko Sweetiis dari data pesanan dan stok yang tersimpan.</p>
+                </div>
+            </section>
+
+            <!-- Ringkasan pesanan & pendapatan -->
+            <section class="ad-stats" id="dashStats" aria-live="polite"></section>
+
+            <!-- Grafik penjualan -->
+            <section class="ad-card ad-section">
+                <div class="ad-card-head">
+                    <h2>Sales Overview</h2>
+                    <select class="ad-select" id="salesPeriod" aria-label="Periode grafik">
+                        <option value="7">7 hari terakhir</option>
+                        <option value="30">30 hari terakhir</option>
+                        <option value="12m">12 bulan terakhir</option>
+                    </select>
+                </div>
+                <div class="ad-card-body">
+                    <p class="ad-help" id="salesSummary" style="margin-bottom:10px"></p>
+                    <div id="salesChart"></div>
+                </div>
+            </section>
+
+            <div class="ad-grid ad-grid-wide">
+                <!-- Pesanan terbaru -->
+                <section class="ad-card">
+                    <div class="ad-card-head">
+                        <h2>Pesanan Terbaru</h2>
+                        <a href="orders.html" class="ad-link">Lihat semua</a>
+                    </div>
+                    <div class="ad-table-wrap">
+                        <table class="ad-table ad-table-compact" style="min-width:600px">
+                            <thead>
+                                <tr>
+                                    <th>ID Pesanan</th>
+                                    <th>Customer</th>
+                                    <th class="is-num">Total</th>
+                                    <th>Pembayaran</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recentOrders"></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- Peringatan stok -->
+                <section class="ad-card">
+                    <div class="ad-card-head">
+                        <h2>Perlu Restock</h2>
+                        <a href="inventory.html" class="ad-link">Inventory</a>
+                    </div>
+                    <div class="ad-card-body" id="stockAlerts"></div>
+                </section>
+            </div>
+
+        </main>
+    </div>
+
+    <script src="../products-data.js"></script>
+    <script src="../sweetiis-store.js"></script>
+    <script src="admin-shell.js"></script>
+    <script src="dashboard.js"></script>
+</body>
+</html>

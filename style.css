@@ -1477,11 +1477,11 @@ nav ul li a{
 }
 /* PRODUCT DETAIL beef */
 .beef-detail::before{
-    background:url("images/Beef mentai rice regular.jpeg");
+    background:url("images/mentai chicken rice.jpeg");
 }
 
 .beef-detail::before{
-    background:url("images/Beef mentai rice regular.jpeg");
+    background:url("images/mentai chicken rice.jpeg");
 
     background-size:cover;
     background-position:center 20%;
@@ -1586,7 +1586,7 @@ nav ul li a{
 }
 /* mentai chicken rice */
 .chicken-detail::before{
-    background:url("images/mentai chicken rice.jpeg");
+    background:url("images/Beef mentai rice regular.jpeg");
     background-size:cover;
     background-position:center;
 }
@@ -3294,4 +3294,272 @@ body{
     padding:28px;
 
     text-align:center;
+}
+/* =========================================
+   CART - PRODUK TIDAK TERSEDIA
+   (item dari "cartUnavailable", tidak masuk total)
+========================================= */
+
+.unavailable-note{
+    margin-top:20px;
+
+    font-size:14px;
+
+    color:#8D2E43;
+}
+
+.order-item-unavailable img,
+.order-item-unavailable .item-info h4{
+    opacity:0.5;
+}
+
+.order-item-unavailable img{
+    filter:grayscale(100%);
+}
+
+.unavailable-badge{
+    display:inline-flex;
+    align-items:center;
+
+    height:26px;
+    padding:0 12px;
+
+    background:#F3E3E8;
+    color:#8D2E43;
+
+    border-radius:20px;
+
+    font-size:13px;
+    font-weight:600;
+
+    vertical-align:middle;
+}
+
+.order-item-unavailable .item-price{
+    color:#999999;
+    font-size:14px;
+}
+
+/* =========================================
+   DETAIL UMUM (detail.html) - produk baru dari Admin
+   Latar default tanpa foto produk lain; jika produk
+   punya foto, price-sync.js memasang latar blur dari
+   foto tersebut (sama seperti halaman detail bawaan).
+========================================= */
+
+.product-detail.generic-detail::before{
+    background-image:none;
+    background-color:#E7D3DC;
+}
+
+/* =========================================
+   CART - LAYOUT DAFTAR PRODUK & RINGKASAN
+   - Ringkasan tidak lagi ikut memanjang mengikuti
+     tinggi kolom kiri (sebelumnya flex "stretch").
+   - Daftar produk punya area scroll sendiri.
+========================================= */
+
+.checkout-container{
+    align-items:flex-start;
+}
+
+#cartItems{
+    max-height:440px;
+
+    overflow-y:auto;
+    overscroll-behavior:contain;
+
+    padding-right:10px;
+
+    scrollbar-width:thin;
+    scrollbar-color:#A14E62 #F3E3E8;
+}
+
+#cartItems::-webkit-scrollbar{
+    width:6px;
+}
+
+#cartItems::-webkit-scrollbar-track{
+    background:#F3E3E8;
+    border-radius:10px;
+}
+
+#cartItems::-webkit-scrollbar-thumb{
+    background:#A14E62;
+    border-radius:10px;
+}
+
+/* Tablet & mobile: kolom ditumpuk, ringkasan di bawah daftar produk */
+@media (max-width: 900px){
+
+    .checkout-container{
+        flex-direction:column;
+        align-items:stretch;
+        gap:30px;
+    }
+
+    .shipping-card,
+    .summary-card{
+        padding:28px 22px;
+    }
+
+    .checkout-container .input-row{
+        flex-direction:column;
+        gap:25px;
+    }
+
+    #cartItems{
+        max-height:360px;
+    }
+
+    .order-item{
+        gap:15px;
+    }
+
+    .order-item img{
+        width:70px;
+        height:70px;
+    }
+
+    .item-info h4{
+        font-size:17px;
+    }
+}
+
+/* =========================================
+   TOAST - PRODUK BERHASIL DITAMBAHKAN
+   (pengganti alert browser, lihat price-sync.js)
+========================================= */
+
+.cart-toast{
+    position:fixed;
+    right:24px;
+    bottom:24px;
+    z-index:9999;
+
+    display:flex;
+    align-items:center;
+    gap:12px;
+
+    max-width:380px;
+    padding:14px 18px;
+
+    background:#8D2E43;
+    color:white;
+
+    border-radius:12px;
+    box-shadow:0 8px 24px rgba(0,0,0,.18);
+
+    font-family:"Poppins", sans-serif;
+    font-size:14px;
+
+    opacity:0;
+    visibility:hidden;
+    pointer-events:none;
+    transform:translateY(16px);
+
+    transition:opacity .25s ease, transform .25s ease, visibility .25s;
+}
+
+.cart-toast.show{
+    opacity:1;
+    visibility:visible;
+    pointer-events:auto;
+    transform:translateY(0);
+}
+
+.cart-toast-icon{
+    font-size:22px;
+    color:#F3E3E8;
+}
+
+.cart-toast-text{
+    display:flex;
+    flex-direction:column;
+    line-height:1.35;
+}
+
+.cart-toast-text strong{
+    font-weight:600;
+}
+
+.cart-toast-link{
+    margin-left:auto;
+    padding-left:10px;
+
+    color:white;
+    font-weight:600;
+    white-space:nowrap;
+}
+
+@media (max-width: 600px){
+
+    .cart-toast{
+        left:16px;
+        right:16px;
+        bottom:16px;
+        max-width:none;
+    }
+}
+
+/* =========================================
+   STOK HABIS (price-sync.js)
+   Tombol Add to Cart nonaktif saat stok 0
+========================================= */
+
+.product-info button.sw-soldout,
+.detail-content button.sw-soldout{
+    background:#BDBDBD;
+    color:#ffffff;
+    cursor:not-allowed;
+    box-shadow:none;
+}
+
+/* =========================================
+   CART - UNGGAH BUKTI PEMBAYARAN (opsional)
+   (checkout-order.js)
+========================================= */
+
+.proof-upload{
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+
+    margin-top:18px;
+
+    text-align:left;
+}
+
+.proof-label{
+    font-size:14px;
+    font-weight:600;
+    color:#8D2E43;
+}
+
+.proof-input{
+    width:100%;
+    padding:8px;
+
+    border:1.5px dashed #A14E62;
+    border-radius:10px;
+
+    background:#F3E3E8;
+
+    font-family:"Poppins", sans-serif;
+    font-size:13px;
+
+    cursor:pointer;
+}
+
+.proof-status{
+    font-size:12px;
+    color:#3f8a4c;
+}
+
+.proof-status.is-error{
+    color:#c0392b;
+}
+
+.proof-status:empty{
+    display:none;
 }

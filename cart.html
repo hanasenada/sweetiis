@@ -16,6 +16,12 @@
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
     <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=swap" rel="stylesheet">
+<!-- Katalog & sinkronisasi harga (sumber harga tunggal) -->
+<script src="products-data.js"></script>
+<script src="price-sync.js"></script>
+<!-- Stok & penyimpanan pesanan (data untuk Admin) -->
+<script src="sweetiis-store.js"></script>
+<script src="checkout-order.js"></script>
 </head>
 <body>
 
@@ -167,6 +173,12 @@
              class="qris-img"
              alt="QRIS Payment">
 
+        <label class="proof-upload">
+            <span class="proof-label">Unggah bukti pembayaran (opsional)</span>
+            <input type="file" class="proof-input" accept="image/*">
+            <small class="proof-status"></small>
+        </label>
+
         <button class="confirm-payment-btn"
             onclick="completePayment()">
             Saya Sudah Bayar
@@ -211,6 +223,12 @@
 
         </div>
 
+        <label class="proof-upload">
+            <span class="proof-label">Unggah bukti pembayaran (opsional)</span>
+            <input type="file" class="proof-input" accept="image/*">
+            <small class="proof-status"></small>
+        </label>
+
         <button class="confirm-payment-btn"
             onclick="completePayment()">
             Saya Sudah Bayar
@@ -243,7 +261,7 @@
         <img src="images/wa.png" alt="WhatsApp">
     </a>
 
-    <a href="https://instagram.com/sweetiis">
+    <a href="https://www.instagram.com/sweetiis.tmk?avpt=ZDVpc2J2ZXk0MW1h" target="_blank" rel="noopener noreferrer">
         <img src="images/Instagram.png" alt="Instagram">
     </a>
     </div>
@@ -445,10 +463,17 @@ document.getElementById("totalPrice")
 "Rp " +
 subtotal.toLocaleString("id-ID");
 
-document.getElementById("paymentAmount")
-.innerText =
-"Rp " +
-subtotal.toLocaleString("id-ID");
+// Elemen paymentAmount bersifat opsional (tidak ada di layout saat ini).
+// Dicek dulu agar tidak memunculkan error "Cannot set properties of null".
+let paymentAmountEl =
+document.getElementById("paymentAmount");
+
+if(paymentAmountEl){
+
+    paymentAmountEl.innerText =
+    "Rp " +
+    subtotal.toLocaleString("id-ID");
+}
 
 function increaseQty(index){
 
@@ -532,7 +557,9 @@ function addToCart(name,price,image){
         JSON.stringify(cart)
     );
 
-    alert(name + " berhasil ditambahkan ke cart!");
+    // Toast (price-sync.js); alert hanya cadangan jika script tidak termuat
+    if(window.showCartToast){ showCartToast(name); }
+    else{ alert(name + " berhasil ditambahkan ke cart!"); }
 }
 
 function completePayment(){
@@ -573,6 +600,14 @@ function completePayment(){
         Math.floor(
             100000 + Math.random() * 900000
         );
+
+    // Simpan pesanan untuk Admin (checkout-order.js). ID bisa
+    // disesuaikan jika kebetulan sudah dipakai pesanan lain.
+    if(window.SweetiisCheckout){
+
+        orderId =
+            SweetiisCheckout.saveOrder(orderId, paymentMethod);
+    }
 
     localStorage.setItem(
         "orderId",

@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <!-- Hanya bisa dibuka setelah login Admin (lihat ../admin-auth.js) -->
+    <script src="../admin-auth.js?v=3" data-admin-guard></script>
+    <script src="../toast.js?v=3" defer></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Products - Sweetiis Admin</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Layout admin bersama (sidebar, topbar) dari Dashboard -->
+    <link rel="stylesheet" href="dashboard.css">
+    <!-- Gaya khusus halaman Products -->
+    <link rel="stylesheet" href="products.css">
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body class="db-body" data-admin-page="products" data-admin-title="Products">
+
+    <!-- ================= SIDEBAR (FIXED) ================= -->
+    <!-- Sidebar & topbar dibuat oleh admin-shell.js (sama di semua halaman Admin) -->
+    <aside class="db-sidebar" id="dbSidebar"></aside>
+
+    <div class="db-overlay" id="dbOverlay"></div>
+
+    <!-- ================= MAIN ================= -->
+    <div class="db-main">
+
+        <header class="db-topbar" id="dbTopbar"></header>
+
+        <main class="db-content pr-content ad-content">
+
+            <!-- Heading + Add Product -->
+            <section class="pr-heading">
+                <div class="db-heading">
+                    <h1>Product Management</h1>
+                    <p>Manage your product catalog.</p>
+                </div>
+
+                <button type="button" class="pr-btn-primary" id="addProductBtn">
+                    <svg class="db-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    Add Product
+                </button>
+            </section>
+
+            <!-- Card: toolbar + tabel + pagination -->
+            <section class="pr-card">
+
+                <div class="pr-toolbar">
+                    <label class="pr-search">
+                        <svg class="db-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        <input type="search" id="productSearch" placeholder="Search products..." aria-label="Search products by name" autocomplete="off">
+                    </label>
+
+                    <div class="pr-filter-wrap">
+                        <button type="button" class="pr-btn-outline" id="filterBtn" aria-haspopup="true" aria-expanded="false" aria-controls="filterPanel">
+                            <svg class="db-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="17" x2="14" y2="17"/></svg>
+                            Filter
+                            <span class="pr-filter-count" id="filterCount" hidden>0</span>
+                        </button>
+
+                        <div class="pr-filter-panel" id="filterPanel" hidden>
+                            <p class="pr-filter-title">Category</p>
+                            <div class="pr-chips" data-filter="category">
+                                <button type="button" class="pr-chip is-active" data-value="all">All</button>
+                                <button type="button" class="pr-chip" data-value="Makanan">Makanan</button>
+                                <button type="button" class="pr-chip" data-value="Minuman">Minuman</button>
+                            </div>
+
+                            <p class="pr-filter-title">Status</p>
+                            <div class="pr-chips" data-filter="status">
+                                <button type="button" class="pr-chip is-active" data-value="all">All</button>
+                                <button type="button" class="pr-chip" data-value="Active">Active</button>
+                                <button type="button" class="pr-chip" data-value="Draft">Draft</button>
+                            </div>
+
+                            <button type="button" class="pr-filter-reset" id="filterReset">Reset filter</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pr-table-wrap">
+                    <table class="pr-table">
+                        <thead>
+                            <tr>
+                                <th class="pr-col-product">Product</th>
+                                <th class="pr-col-category">Category</th>
+                                <th class="pr-col-price">Price</th>
+                                <th class="pr-col-status">Status</th>
+                                <th class="pr-col-action">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="productTableBody">
+                            <!-- Diisi oleh products.js -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="pr-footer">
+                    <p class="pr-showing" id="showingText" aria-live="polite"></p>
+                    <nav class="pr-pagination" id="pagination" aria-label="Product pages"></nav>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ================= MODAL: ADD / EDIT PRODUCT ================= -->
+    <div class="pr-modal" id="productModal" hidden>
+        <div class="pr-modal-backdrop" data-close></div>
+
+        <div class="pr-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="productModalTitle">
+            <div class="pr-modal-header">
+                <h2 id="productModalTitle">Add Product</h2>
+                <button type="button" class="pr-modal-close" data-close aria-label="Close">
+                    <svg class="db-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+
+            <form id="productForm" novalidate>
+                <div class="pr-modal-body">
+
+                    <div class="pr-field">
+                        <span class="pr-label">Product Image</span>
+                        <div class="pr-image-field">
+                            <div class="pr-thumb pr-thumb-lg" id="imagePreview"></div>
+                            <div class="pr-image-actions">
+                                <label class="pr-btn-outline pr-btn-sm">
+                                    Choose Image
+                                    <input type="file" id="productImage" accept="image/*" hidden>
+                                </label>
+                                <button type="button" class="pr-link-btn" id="removeImageBtn">Remove image</button>
+                                <small>JPG atau PNG. Gambar akan diperkecil otomatis.</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pr-field">
+                        <label class="pr-label" for="productName">Product Name</label>
+                        <input type="text" id="productName" maxlength="60" placeholder="Contoh: Brownies Cokelat">
+                        <small class="pr-error" id="nameError"></small>
+                    </div>
+
+                    <div class="pr-field">
+                        <label class="pr-label" for="productDesc">Description</label>
+                        <textarea id="productDesc" rows="2" maxlength="120" placeholder="Deskripsi singkat produk"></textarea>
+                        <small class="pr-error" id="descError"></small>
+                    </div>
+
+                    <div class="pr-field-row">
+                        <div class="pr-field">
+                            <label class="pr-label" for="productCategory">Category</label>
+                            <select id="productCategory">
+                                <option value="Makanan">Makanan</option>
+                                <option value="Minuman">Minuman</option>
+                            </select>
+                        </div>
+
+                        <div class="pr-field">
+                            <label class="pr-label" for="productPrice">Price (Rp)</label>
+                            <input type="number" id="productPrice" min="1" step="1" inputmode="numeric" placeholder="15000">
+                            <small class="pr-error" id="priceError"></small>
+                        </div>
+                    </div>
+
+                    <div class="pr-field">
+                        <span class="pr-label">Status</span>
+                        <div class="pr-segment" role="radiogroup" aria-label="Product status">
+                            <label><input type="radio" name="productStatus" value="Active" checked><span><i class="pr-dot pr-dot-active"></i>Active</span></label>
+                            <label><input type="radio" name="productStatus" value="Draft"><span><i class="pr-dot pr-dot-draft"></i>Draft</span></label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pr-modal-footer">
+                    <button type="button" class="pr-btn-outline" data-close>Cancel</button>
+                    <button type="submit" class="pr-btn-primary" id="saveProductBtn">Save Product</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================= MODAL: DELETE CONFIRMATION ================= -->
+    <div class="pr-modal" id="deleteModal" hidden>
+        <div class="pr-modal-backdrop" data-close></div>
+
+        <div class="pr-modal-dialog pr-modal-sm" role="alertdialog" aria-modal="true" aria-labelledby="deleteModalTitle" aria-describedby="deleteModalText">
+            <div class="pr-delete-icon" aria-hidden="true">
+                <svg class="db-icon" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+            </div>
+            <h2 id="deleteModalTitle">Delete Product?</h2>
+            <p id="deleteModalText"></p>
+
+            <div class="pr-modal-footer pr-modal-footer-center">
+                <button type="button" class="pr-btn-outline" data-close>Cancel</button>
+                <button type="button" class="pr-btn-primary" id="confirmDeleteBtn">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notifikasi singkat -->
+    <div class="pr-toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+    <!-- Katalog produk bersama (Admin & Customer) -->
+    <script src="../products-data.js"></script>
+    <script src="admin-shell.js"></script>
+    <script src="products.js"></script>
+
+</body>
+</html>

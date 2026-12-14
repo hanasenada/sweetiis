@@ -92,7 +92,78 @@
 
 </body>
 
+<!-- Login Admin (mode demo) & toast notifikasi -->
+<script src="admin-auth.js?v=3"></script>
+<script src="toast.js?v=3"></script>
+
 <script>
+
+// signin.html?admin=1 = halaman login Admin (dipakai pengunci halaman Admin)
+const ADMIN_MODE =
+    new URLSearchParams(window.location.search).get("admin") === "1";
+
+const ADMIN_EMAIL = "admin@sweetiis.example";
+
+const ADMIN_DASHBOARD = "admin/index.html";
+
+// Toast (toast.js); alert hanya cadangan jika script tidak termuat
+function notify(title, message, type){
+
+    if(window.SweetiisToast){
+
+        SweetiisToast.show(title, message, type);
+
+    }else{
+
+        alert(message ? title + "\n" + message : title);
+    }
+}
+
+// Toast untuk halaman tujuan setelah redirect
+function notifyNextPage(title, message){
+
+    if(window.SweetiisToast){
+
+        SweetiisToast.queue(title, message);
+    }
+}
+
+function isAdminEmail(email){
+
+    if(window.SweetiisAdminAuth){
+
+        return SweetiisAdminAuth.isAdminEmail(email);
+    }
+
+    return email.trim().toLowerCase() === ADMIN_EMAIL;
+}
+
+// Tampilan mode Admin (desain tetap sama, hanya teks)
+if(ADMIN_MODE){
+
+    // Admin yang sesinya masih aktif langsung ke dashboard
+    if(
+        window.SweetiisAdminAuth &&
+        SweetiisAdminAuth.isLoggedIn()
+    ){
+
+        window.location.replace(ADMIN_DASHBOARD);
+    }
+
+    document.querySelector(".login-right h2").textContent =
+        "Admin Sign In";
+
+    document.getElementById("email").placeholder =
+        ADMIN_EMAIL;
+
+    let signup =
+        document.querySelector(".signup-link");
+
+    if(signup){
+
+        signup.style.display = "none";
+    }
+}
 
 function login(){
 
@@ -107,15 +178,68 @@ function login(){
         password === ""
     ){
 
-        alert(
-            "Please fill all fields!"
+        notify(
+            "Please fill all fields!",
+            "",
+            "error"
         );
 
         return;
     }
 
-    alert(
-        "Login Successful!"
+    // ---- Login Admin ----
+    // Dari signin.html?admin=1 SEMUA percobaan login diperiksa sebagai
+    // Admin; dari signin.html biasa hanya email Admin. Percobaan Admin
+    // tidak pernah dialihkan ke login Customer.
+    if(
+        ADMIN_MODE ||
+        isAdminEmail(email)
+    ){
+
+        if(!window.SweetiisAdminAuth){
+
+            notify(
+                "Login Admin tidak dapat diproses",
+                "Sistem login Admin gagal dimuat. Muat ulang halaman.",
+                "error"
+            );
+
+            return;
+        }
+
+        if(SweetiisAdminAuth.login(email, password)){
+
+            notifyNextPage(
+                "Login Admin berhasil",
+                "Selamat datang di Dashboard Admin Sweetiis."
+            );
+
+            window.location.href =
+            ADMIN_DASHBOARD;
+
+        }else{
+
+            notify(
+                "Login Admin gagal",
+                "Email atau password Admin salah.",
+                "error"
+            );
+
+            document.getElementById("password").value = "";
+        }
+
+        return;
+    }
+
+    // ---- Login Customer (alur & tujuan tetap seperti sebelumnya) ----
+    notify(
+        "Login Successful!",
+        "Selamat datang di Sweetiis."
+    );
+
+    notifyNextPage(
+        "Login Successful!",
+        "Selamat datang di Sweetiis."
     );
 
     setTimeout(function(){
