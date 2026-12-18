@@ -1,0 +1,36 @@
+﻿# Environment dan rahasia
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Dependencies
+node_modules/
+
+# Log dan file sementara
+*.log
+*.tmp
+
+# Database backup
+*.backup
+*.dump
+*.sql.gz
+
+# Sertifikat dan private key
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Sistem operasi
+.DS_Store
+Thumbs.db
+
+# Repository Git lain yang tidak digunakan
+/Sweetiis/

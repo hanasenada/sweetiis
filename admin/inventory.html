@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <!-- Hanya bisa dibuka setelah login Admin (lihat ../admin-auth.js) -->
+    <script src="../admin-auth.js?v=3" data-admin-guard></script>
+    <script src="../toast.js?v=3" defer></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Inventory - Sweetiis Admin</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="dashboard.css">
+    <link rel="stylesheet" href="products.css">
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body class="db-body" data-admin-page="inventory" data-admin-title="Manage Inventory">
+
+    <aside class="db-sidebar" id="dbSidebar"></aside>
+    <div class="db-overlay" id="dbOverlay"></div>
+
+    <div class="db-main">
+        <header class="db-topbar" id="dbTopbar"></header>
+
+        <main class="db-content ad-content">
+
+            <section class="ad-page-head">
+                <div class="db-heading">
+                    <h1>Manage Inventory</h1>
+                    <p>Kelola stok produk dan catat setiap mutasi stok.</p>
+                </div>
+                <div class="ad-page-actions">
+                    <button type="button" class="pr-btn-primary" data-open-mutation="Masuk">+ Stok Masuk</button>
+                    <button type="button" class="pr-btn-outline" data-open-mutation="Keluar">&minus; Stok Keluar</button>
+                </div>
+            </section>
+
+            <div class="ad-note" id="stockSourceNote"></div>
+            <div class="ad-note is-danger" id="auditNote" hidden></div>
+
+            <!-- Ringkasan stok -->
+            <section class="ad-stats" id="stockStats" aria-live="polite"></section>
+
+            <!-- Tabel inventory -->
+            <section class="ad-card">
+                <div class="ad-toolbar">
+                    <label class="pr-search">
+                        <svg class="db-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        <input type="search" id="invSearch" placeholder="Cari produk..." aria-label="Cari produk" autocomplete="off">
+                    </label>
+                    <select class="ad-select" id="invCategory" aria-label="Filter kategori">
+                        <option value="all">Semua kategori</option>
+                        <option value="Makanan">Makanan</option>
+                        <option value="Minuman">Minuman</option>
+                    </select>
+                    <select class="ad-select" id="invStatus" aria-label="Filter status stok">
+                        <option value="all">Semua status stok</option>
+                        <option value="ok">Tersedia</option>
+                        <option value="low">Stok Menipis</option>
+                        <option value="out">Habis</option>
+                    </select>
+                </div>
+                <div class="ad-table-wrap">
+                    <table class="ad-table">
+                        <thead>
+                            <tr>
+                                <th>ID Produk</th>
+                                <th>Produk</th>
+                                <th>Kategori</th>
+                                <th class="is-num">Stok</th>
+                                <th>Status Stok</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="invTableBody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Riwayat mutasi -->
+            <section class="ad-card">
+                <div class="ad-card-head">
+                    <h2>Riwayat Mutasi Stok</h2>
+                    <span class="ad-help" id="mutationCount"></span>
+                </div>
+                <div class="ad-toolbar">
+                    <select class="ad-select" id="mutProduct" aria-label="Filter produk">
+                        <option value="all">Semua produk</option>
+                    </select>
+                    <select class="ad-select" id="mutType" aria-label="Filter jenis mutasi">
+                        <option value="all">Semua jenis</option>
+                        <option value="Masuk">Masuk</option>
+                        <option value="Keluar">Keluar</option>
+                    </select>
+                    <div class="ad-range">
+                        <span class="ad-toolbar-label">Dari</span>
+                        <input type="date" class="ad-input-date" id="mutFrom" aria-label="Dari tanggal">
+                        <span class="ad-toolbar-label">s/d</span>
+                        <input type="date" class="ad-input-date" id="mutTo" aria-label="Sampai tanggal">
+                    </div>
+                    <button type="button" class="pr-btn-outline ad-btn-sm" id="mutReset">Reset</button>
+                </div>
+                <div class="ad-table-wrap">
+                    <table class="ad-table">
+                        <thead>
+                            <tr>
+                                <th>Tanggal &amp; Waktu</th>
+                                <th>Produk</th>
+                                <th>Jenis</th>
+                                <th class="is-num">Jumlah</th>
+                                <th class="is-num">Stok</th>
+                                <th>Keterangan</th>
+                                <th>Admin</th>
+                            </tr>
+                        </thead>
+                        <tbody id="mutTableBody"></tbody>
+                    </table>
+                </div>
+                <div class="pr-footer">
+                    <p class="pr-showing" id="mutShowing"></p>
+                    <button type="button" class="pr-btn-outline ad-btn-sm" id="mutMore" hidden>Tampilkan lebih banyak</button>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ================= MODAL: MUTASI STOK ================= -->
+    <div class="pr-modal" id="mutationModal" hidden>
+        <div class="pr-modal-backdrop" data-close></div>
+        <div class="pr-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="mutationTitle">
+            <div class="pr-modal-header">
+                <h2 id="mutationTitle">Mutasi Stok</h2>
+                <button type="button" class="pr-modal-close" data-close aria-label="Tutup">
+                    <svg class="db-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+            <form id="mutationForm" novalidate>
+                <div class="pr-modal-body">
+                    <div class="pr-field">
+                        <span class="pr-label">Jenis Mutasi</span>
+                        <div class="ad-radio-group">
+                            <label><input type="radio" name="mutationType" value="Masuk"> Masuk</label>
+                            <label><input type="radio" name="mutationType" value="Keluar"> Keluar</label>
+                        </div>
+                    </div>
+                    <div class="pr-field">
+                        <label class="pr-label" for="mutationProduct">Produk</label>
+                        <select id="mutationProduct"></select>
+                    </div>
+                    <div class="pr-field">
+                        <label class="pr-label" for="mutationQty">Jumlah</label>
+                        <input type="number" id="mutationQty" min="1" step="1" inputmode="numeric" placeholder="Contoh: 10">
+                        <small class="ad-help" id="mutationPreview"></small>
+                    </div>
+                    <div class="pr-field">
+                        <label class="pr-label" for="mutationNote">Keterangan</label>
+                        <textarea id="mutationNote" rows="2" maxlength="160" placeholder="Contoh: Produksi pagi, barang rusak, koreksi stok"></textarea>
+                    </div>
+                    <small class="pr-error" id="mutationError" role="alert"></small>
+                </div>
+                <div class="pr-modal-footer">
+                    <button type="button" class="pr-btn-outline" data-close>Batal</button>
+                    <button type="submit" class="pr-btn-primary">Simpan Mutasi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="../products-data.js"></script>
+    <script src="../sweetiis-store.js"></script>
+    <script src="admin-shell.js"></script>
+    <script src="inventory.js"></script>
+</body>
+</html>

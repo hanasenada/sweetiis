@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <!-- Hanya bisa dibuka setelah login Admin (lihat ../admin-auth.js) -->
+    <script src="../admin-auth.js?v=3" data-admin-guard></script>
+    <script src="../toast.js?v=3" defer></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orders &amp; Payments - Sweetiis Admin</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="dashboard.css">
+    <link rel="stylesheet" href="products.css">
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body class="db-body" data-admin-page="orders" data-admin-title="Orders &amp; Payments">
+
+    <aside class="db-sidebar" id="dbSidebar"></aside>
+    <div class="db-overlay" id="dbOverlay"></div>
+
+    <div class="db-main">
+        <header class="db-topbar" id="dbTopbar"></header>
+
+        <main class="db-content ad-content">
+
+            <section class="ad-page-head">
+                <div class="db-heading">
+                    <h1>Orders &amp; Payments</h1>
+                    <p>Tinjau pesanan, verifikasi pembayaran, dan perbarui status pesanan.</p>
+                </div>
+            </section>
+
+            <section class="ad-stats" id="orderStats" aria-live="polite"></section>
+
+            <section class="ad-card">
+                <div class="ad-toolbar">
+                    <label class="pr-search">
+                        <svg class="db-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        <input type="search" id="orderSearch" placeholder="Cari ID, nama, atau telepon..." aria-label="Cari pesanan" autocomplete="off">
+                    </label>
+                    <select class="ad-select" id="orderStatus" aria-label="Filter status pesanan">
+                        <option value="all">Semua status pesanan</option>
+                        <option value="Waiting Payment">Menunggu Pembayaran</option>
+                        <option value="Processing">Diproses</option>
+                        <option value="Shipped">Dikirim</option>
+                        <option value="Completed">Selesai</option>
+                        <option value="Cancelled">Dibatalkan</option>
+                    </select>
+                    <select class="ad-select" id="paymentStatus" aria-label="Filter status pembayaran">
+                        <option value="all">Semua status pembayaran</option>
+                        <option value="Pending">Menunggu Verifikasi</option>
+                        <option value="Verified">Terverifikasi</option>
+                        <option value="Rejected">Ditolak</option>
+                    </select>
+                    <div class="ad-range">
+                        <span class="ad-toolbar-label">Dari</span>
+                        <input type="date" class="ad-input-date" id="orderFrom" aria-label="Dari tanggal">
+                        <span class="ad-toolbar-label">s/d</span>
+                        <input type="date" class="ad-input-date" id="orderTo" aria-label="Sampai tanggal">
+                    </div>
+                </div>
+                <div class="ad-table-wrap">
+                    <table class="ad-table">
+                        <thead>
+                            <tr>
+                                <th>ID Pesanan</th>
+                                <th>Customer</th>
+                                <th>Tanggal &amp; Waktu</th>
+                                <th class="is-num">Total</th>
+                                <th>Pembayaran</th>
+                                <th>Status Pesanan</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="orderTableBody"></tbody>
+                    </table>
+                </div>
+                <div class="pr-footer">
+                    <p class="pr-showing" id="orderShowing"></p>
+                    <button type="button" class="pr-btn-outline ad-btn-sm" id="orderMore" hidden>Tampilkan lebih banyak</button>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script src="../products-data.js"></script>
+    <script src="../sweetiis-store.js"></script>
+    <script src="admin-shell.js"></script>
+    <script src="orders.js"></script>
+</body>
+</html>

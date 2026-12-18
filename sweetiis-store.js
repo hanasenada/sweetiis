@@ -1,0 +1,515 @@
+/* =========================================================
+   SWEETIIS - DATA STOK & PESANAN (FRONTEND, LOCALSTORAGE)
+
+   PENTING: ini BUKAN koneksi ke PostgreSQL. Website belum memiliki
+   backend, sehingga data disimpan di localStorage browser dengan
+   struktur yang meniru tabel database agar mudah dipindahkan:
+
+     sweetiisProducts        -> produk (field "stock" = produk.stok)
+                                dikelola oleh products-data.js
+     sweetiisStockMutations  -> mutasi_stok
+     sweetiisOrders          -> pesanan + detail_pesanan + pembayaran
+                                + pengiriman + riwayat_status_pesanan
+
+   Status mengikuti CHECK constraint di database/02_create_tables.sql:
+     pesanan.status_pesanan      : Waiting Payment, Processing, Shipped,
+                                   Completed, Cancelled
+     pembayaran.status_pembayaran: Pending, Verified, Rejected
+     pengiriman.status_pengiriman: Preparing, Shipped, Delivered
+     mutasi_stok.jenis_mutasi    : Masuk, Keluar
+
+   Aturan stok:
+   - Pesanan baru TIDAK mengurangi stok.
+   - Stok berkurang saat Admin memverifikasi pembayaran (sekali saja,
+     ditandai order.stock.deducted).
+   - Verifikasi ditolak jika stok tidak cukup (stok tidak pernah negatif).
+   - Pesanan terverifikasi yang dibatalkan -> stok dikembalikan
+     (mutasi Masuk, ditandai order.stock.returned).
+
+   Wajib dimuat SETELAH products-data.js.
+========================================================= */
+
+(function (global) {
+    "use strict";
+
+    var Catalog = global.SweetiisCatalog;
+    if (!Catalog) return;
+
+    var ORDERS_KEY = "sweetiisOrders";
+    var MUTATIONS_KEY = "sweetiisStockMutations";
+    var LOW_STOCK_THRESHOLD = 5; // stok <= 5 dianggap "Stok Menipis"
+    var ADMIN_NAME = "Hana";      // Admin Manager (akun Admin demo)
+
+    var ORDER_STATUS = {
+        "Waiting Payment": "Menunggu Pembayaran",
+        "Processing": "Diproses",
+        "Shipped": "Dikirim",
+        "Completed": "Selesai",
+        "Cancelled": "Dibatalkan"
+    };
+    var PAYMENT_STATUS = {
+        "Pending": "Menunggu Verifikasi",
+        "Verified": "Terverifikasi",
+        "Rejected": "Ditolak"
+    };
+    var SHIPPING_STATUS = {
+        "Preparing": "Disiapkan",
+        "Shipped": "Dikirim",
+        "Delivered": "Diterima"
+    };
+    // Perubahan status manual oleh Admin (verifikasi punya aksi sendiri)
+    var NEXT_STATUS = {
+        "Waiting Payment": ["Cancelled"],
+        "Processing": ["Shipped", "Cancelled"],
+        "Shipped": ["Completed"],
+        "Completed": [],
+        "Cancelled": []
+    };
+
+    /* ---------------- Penyimpanan ---------------- */
+
+    function readList(key) {
+        try {
+            var list = JSON.parse(localStorage.getItem(key));
+            return Array.isArray(list) ? list : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function writeList(key, list) {
+        try {
+            localStorage.setItem(key, JSON.stringify(list));
+            return true;
+        } catch (e) {
+            return false; // mis. penyimpanan penuh
+        }
+    }
+
+    // Transaksi sederhana: jika salah satu penyimpanan gagal, semua
+    // key dikembalikan ke kondisi sebelum transaksi.
+    function transaction(work) {
+        var keys = [Catalog.STORAGE_KEY, MUTATIONS_KEY, ORDERS_KEY];
+        var snapshot = keys.map(function (k) { return localStorage.getItem(k); });
+        var result;
+        try {
+            result = work();
+        } catch (e) {
+            result = fail("Terjadi kesalahan: " + e.message);
+        }
+        if (!result || !result.ok) {
+            keys.forEach(function (k, i) {
+                try {
+                    if (snapshot[i] === null) localStorage.removeItem(k);
+                    else localStorage.setItem(k, snapshot[i]);
+                } catch (e) { /* abaikan */ }
+            });
+        }
+        return result;
+    }
+
+    function ok(data) { var r = { ok: true }; if (data) for (var k in data) r[k] = data[k]; return r; }
+    function fail(error) { return { ok: false, error: error }; }
+
+    function nowISO() { return new Date().toISOString(); }
+
+    function makeId(prefix) {
+        return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    }
+
+    function toInt(value) {
+        var n = Number(value);
+        return isFinite(n) ? Math.floor(n) : NaN;
+    }
+
+    /* ---------------- Stok ---------------- */
+
+    function stockOf(product) {
+        var n = Number(product && product.stock);
+        return isFinite(n) && n > 0 ? Math.floor(n) : 0;
+    }
+
+    function stockStatus(stock) {
+        if (stock <= 0) return { key: "out", label: "Habis" };
+        if (stock <= LOW_STOCK_THRESHOLD) return { key: "low", label: "Stok Menipis" };
+        return { key: "ok", label: "Tersedia" };
+    }
+
+    function listMutations() {
+        return readList(MUTATIONS_KEY);
+    }
+
+    // changes: [{ productId, type: "Masuk"|"Keluar", qty }]
+    // meta   : { note, admin, orderId }
+    // Dipanggil di dalam transaction().
+    function applyMutations(changes, meta) {
+        var products = Catalog.load();
+        var mutations = listMutations();
+        var at = nowISO();
+        var created = [];
+
+        for (var i = 0; i < changes.length; i++) {
+            var c = changes[i];
+            var qty = toInt(c.qty);
+            if (c.type !== "Masuk" && c.type !== "Keluar") return fail("Jenis mutasi tidak dikenal.");
+            if (!(qty > 0)) return fail("Jumlah mutasi harus berupa angka lebih dari 0.");
+
+            var product = null;
+            for (var j = 0; j < products.length; j++) {
+                if (products[j].id === c.productId) { product = products[j]; break; }
+            }
+            if (!product) return fail("Produk tidak ditemukan di katalog.");
+
+            var before = stockOf(product);
+            var after = c.type === "Masuk" ? before + qty : before - qty;
+            if (after < 0) {
+                return fail("Stok " + product.name + " tidak mencukupi (tersedia " + before +
+                            ", diminta " + qty + ").");
+            }
+            product.stock = after;
+
+            var mutation = {
+                id: makeId("MUT-"),
+                productId: product.id,
+                productName: product.name,
+                type: c.type,
+                qty: qty,
+                stockBefore: before,
+                stockAfter: after,
+                note: String(meta.note || "").trim(),
+                admin: meta.admin || ADMIN_NAME,
+                orderId: meta.orderId || null,
+                createdAt: at
+            };
+            mutations.push(mutation);
+            created.push(mutation);
+        }
+
+        if (!Catalog.save(products)) return fail("Stok gagal disimpan (penyimpanan browser penuh?).");
+        if (!writeList(MUTATIONS_KEY, mutations)) return fail("Riwayat mutasi gagal disimpan.");
+        return ok({ mutations: created });
+    }
+
+    // Mutasi manual dari halaman Inventory
+    function recordMutation(input) {
+        var note = String(input.note || "").trim();
+        if (!note) return fail("Keterangan wajib diisi.");
+        return transaction(function () {
+            return applyMutations(
+                [{ productId: input.productId, type: input.type, qty: input.qty }],
+                { note: note, admin: input.admin }
+            );
+        });
+    }
+
+    // Pemeriksaan konsistensi: stok sekarang = stok awal + Masuk - Keluar.
+    // Stok awal produk bawaan = nilai PostgreSQL yang telah diverifikasi.
+    function auditStock() {
+        var products = Catalog.load();
+        var source = Catalog.stockSource ? Catalog.stockSource() : { value: 0 };
+        var defaults = {};
+        Catalog.defaults().forEach(function (d) { defaults[d.id] = true; });
+        var totals = {};
+        listMutations().forEach(function (m) {
+            var t = totals[m.productId] || (totals[m.productId] = 0);
+            totals[m.productId] = t + (m.type === "Masuk" ? m.qty : -m.qty);
+        });
+        var issues = [];
+        products.forEach(function (p) {
+            var opening = defaults[p.id] ? source.value : 0;
+            var expected = opening + (totals[p.id] || 0);
+            if (stockOf(p) !== expected) {
+                issues.push({ productId: p.id, name: p.name, stock: stockOf(p), expected: expected });
+            }
+        });
+        return issues;
+    }
+
+    /* ---------------- Pesanan ---------------- */
+
+    function listOrders() {
+        return readList(ORDERS_KEY).sort(function (a, b) {
+            return String(b.createdAt).localeCompare(String(a.createdAt));
+        });
+    }
+
+    function findOrder(list, id) {
+        for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+        return null;
+    }
+
+    function getOrder(id) {
+        return findOrder(readList(ORDERS_KEY), id);
+    }
+
+    function addHistory(order, from, to, by, note) {
+        order.history.push({ at: nowISO(), from: from || null, to: to, by: by, note: note || "" });
+    }
+
+    function randomOrderId() {
+        return "#UMKM-" + Math.floor(100000 + Math.random() * 900000);
+    }
+
+    // Dipanggil saat Customer menekan "Saya Sudah Bayar" di cart.html
+    // input: { id, customer:{name,phone,address}, items:[{productId,name,price,qty,image}],
+    //          method, proof (data URL / null), proofName }
+    function createOrder(input) {
+        var items = (input.items || []).filter(function (i) { return i && Number(i.qty) > 0; })
+            .map(function (i) {
+                var price = Number(i.price) || 0, qty = toInt(i.qty);
+                return {
+                    productId: i.productId || null,
+                    name: String(i.name || ""),
+                    price: price,
+                    qty: qty,
+                    subtotal: price * qty,
+                    image: i.image || ""
+                };
+            });
+        if (items.length === 0) return fail("Keranjang kosong.");
+
+        var orders = readList(ORDERS_KEY);
+        var id = input.id || randomOrderId();
+        while (findOrder(orders, id)) id = randomOrderId(); // ID unik
+
+        var subtotal = items.reduce(function (s, i) { return s + i.subtotal; }, 0);
+        var shippingFee = 0; // checkout saat ini tidak memakai ongkir
+        var at = nowISO();
+        var customer = input.customer || {};
+        var order = {
+            id: id,
+            createdAt: at,
+            customer: {
+                name: String(customer.name || "").trim(),
+                phone: String(customer.phone || "").trim(),
+                address: String(customer.address || "").trim()
+            },
+            items: items,
+            subtotal: subtotal,
+            shippingFee: shippingFee,
+            total: subtotal + shippingFee,
+            status: "Waiting Payment",
+            payment: {
+                method: input.method || "",
+                amount: subtotal + shippingFee,
+                proof: input.proof || null,
+                proofName: input.proofName || "",
+                status: "Pending",
+                submittedAt: at,
+                verifiedAt: null,
+                verifiedBy: null,
+                rejectedAt: null,
+                rejectedBy: null,
+                rejectReason: ""
+            },
+            shipping: { address: String(customer.address || "").trim(), status: "Preparing", shippedAt: null, deliveredAt: null },
+            stock: { deducted: false, deductedAt: null, returned: false, returnedAt: null },
+            history: []
+        };
+        addHistory(order, null, "Waiting Payment", "Customer",
+                   "Pesanan dibuat dan bukti pembayaran " + (order.payment.proof ? "diunggah" : "belum diunggah") +
+                   " (" + order.payment.method + ").");
+        orders.push(order);
+        if (!writeList(ORDERS_KEY, orders)) return fail("Pesanan gagal disimpan (penyimpanan browser penuh?).");
+        return ok({ order: order });
+    }
+
+    function saveOrder(order) {
+        var orders = readList(ORDERS_KEY);
+        for (var i = 0; i < orders.length; i++) {
+            if (orders[i].id === order.id) { orders[i] = order; return writeList(ORDERS_KEY, orders); }
+        }
+        return false;
+    }
+
+    // Jumlah per produk dalam satu pesanan
+    function qtyByProduct(order) {
+        var map = {};
+        order.items.forEach(function (i) {
+            var key = i.productId || ("name:" + i.name);
+            map[key] = (map[key] || 0) + i.qty;
+        });
+        return map;
+    }
+
+    // Cek ketersediaan stok untuk pesanan (tanpa mengubah apa pun)
+    function checkOrderStock(order) {
+        var products = Catalog.load();
+        var problems = [];
+        var map = qtyByProduct(order);
+        Object.keys(map).forEach(function (key) {
+            var product = null;
+            for (var i = 0; i < products.length; i++) if (products[i].id === key) product = products[i];
+            if (!product) {
+                var name = key.indexOf("name:") === 0 ? key.slice(5) : key;
+                order.items.forEach(function (it) { if (it.productId === key) name = it.name; });
+                problems.push(name + " sudah tidak ada di katalog");
+            } else if (stockOf(product) < map[key]) {
+                problems.push(product.name + ": dipesan " + map[key] + ", stok tersedia " + stockOf(product));
+            }
+        });
+        return problems;
+    }
+
+    function verifyPayment(id, admin) {
+        admin = admin || ADMIN_NAME;
+        return transaction(function () {
+            var order = getOrder(id);
+            if (!order) return fail("Pesanan tidak ditemukan.");
+            if (order.status === "Cancelled") return fail("Pesanan sudah dibatalkan.");
+            if (order.payment.status === "Verified" || order.stock.deducted) {
+                return fail("Pembayaran pesanan ini sudah diverifikasi sebelumnya; stok tidak dikurangi lagi.");
+            }
+            if (order.payment.status !== "Pending") return fail("Tidak ada pembayaran yang menunggu verifikasi.");
+
+            var problems = checkOrderStock(order);
+            if (problems.length) {
+                return fail("Stok tidak mencukupi, verifikasi dibatalkan: " + problems.join("; ") + ".");
+            }
+
+            var map = qtyByProduct(order);
+            var changes = Object.keys(map).map(function (pid) { return { productId: pid, type: "Keluar", qty: map[pid] }; });
+            var res = applyMutations(changes, { note: "Penjualan - pesanan " + order.id, admin: admin, orderId: order.id });
+            if (!res.ok) return res;
+
+            var at = nowISO();
+            order.payment.status = "Verified";
+            order.payment.verifiedAt = at;
+            order.payment.verifiedBy = admin;
+            order.stock.deducted = true;
+            order.stock.deductedAt = at;
+            var from = order.status;
+            order.status = "Processing";
+            addHistory(order, from, "Processing", admin, "Pembayaran diverifikasi; stok dikurangi.");
+            if (!saveOrder(order)) return fail("Pesanan gagal disimpan.");
+            return ok({ order: order });
+        });
+    }
+
+    function rejectPayment(id, reason, admin) {
+        admin = admin || ADMIN_NAME;
+        reason = String(reason || "").trim();
+        if (!reason) return fail("Alasan penolakan wajib diisi.");
+        return transaction(function () {
+            var order = getOrder(id);
+            if (!order) return fail("Pesanan tidak ditemukan.");
+            if (order.payment.status !== "Pending") return fail("Tidak ada pembayaran yang menunggu verifikasi.");
+            order.payment.status = "Rejected";
+            order.payment.rejectedAt = nowISO();
+            order.payment.rejectedBy = admin;
+            order.payment.rejectReason = reason;
+            addHistory(order, order.status, order.status, admin, "Pembayaran ditolak: " + reason);
+            if (!saveOrder(order)) return fail("Pesanan gagal disimpan.");
+            return ok({ order: order });
+        });
+    }
+
+    function updateStatus(id, newStatus, admin, note) {
+        admin = admin || ADMIN_NAME;
+        return transaction(function () {
+            var order = getOrder(id);
+            if (!order) return fail("Pesanan tidak ditemukan.");
+            var allowed = NEXT_STATUS[order.status] || [];
+            if (allowed.indexOf(newStatus) === -1) {
+                return fail("Status " + (ORDER_STATUS[order.status] || order.status) + " tidak dapat diubah menjadi " +
+                            (ORDER_STATUS[newStatus] || newStatus) + ".");
+            }
+            var at = nowISO();
+            var extra = note ? String(note).trim() : "";
+
+            if (newStatus === "Cancelled" && order.stock.deducted && !order.stock.returned) {
+                var map = qtyByProduct(order);
+                var products = Catalog.load();
+                var changes = [], missing = [];
+                Object.keys(map).forEach(function (pid) {
+                    var exists = products.some(function (p) { return p.id === pid; });
+                    if (exists) changes.push({ productId: pid, type: "Masuk", qty: map[pid] });
+                    else missing.push(pid);
+                });
+                if (changes.length) {
+                    var res = applyMutations(changes, { note: "Pengembalian stok - pesanan " + order.id + " dibatalkan", admin: admin, orderId: order.id });
+                    if (!res.ok) return res;
+                }
+                order.stock.returned = true;
+                order.stock.returnedAt = at;
+                extra = (extra ? extra + " " : "") + "Stok dikembalikan." +
+                        (missing.length ? " (Produk yang sudah dihapus dari katalog tidak dikembalikan.)" : "");
+            }
+
+            if (newStatus === "Shipped") { order.shipping.status = "Shipped"; order.shipping.shippedAt = at; }
+            if (newStatus === "Completed") {
+                order.shipping.status = "Delivered";
+                order.shipping.deliveredAt = at;
+                if (!order.shipping.shippedAt) order.shipping.shippedAt = at;
+            }
+
+            var from = order.status;
+            order.status = newStatus;
+            addHistory(order, from, newStatus, admin, extra);
+            if (!saveOrder(order)) return fail("Pesanan gagal disimpan.");
+            return ok({ order: order });
+        });
+    }
+
+    /* ---------------- Ringkasan untuk Dashboard & Reports ---------------- */
+
+    function isRevenue(order) {
+        return order.payment && order.payment.status === "Verified" && order.status !== "Cancelled";
+    }
+
+    function summarize(orders) {
+        var s = {
+            totalOrders: orders.length,
+            waitingPayment: 0,   // pembayaran ditolak / belum ada -> Customer perlu membayar
+            pendingVerification: 0,
+            processing: 0,
+            shipped: 0,
+            completed: 0,
+            cancelled: 0,
+            revenue: 0,
+            verifiedOrders: 0,
+            itemsSold: 0
+        };
+        orders.forEach(function (o) {
+            if (o.status === "Waiting Payment") {
+                if (o.payment && o.payment.status === "Pending") s.pendingVerification++;
+                else s.waitingPayment++;
+            }
+            if (o.status === "Processing") s.processing++;
+            if (o.status === "Shipped") s.shipped++;
+            if (o.status === "Completed") s.completed++;
+            if (o.status === "Cancelled") s.cancelled++;
+            if (isRevenue(o)) {
+                s.revenue += Number(o.total) || 0;
+                s.verifiedOrders++;
+                o.items.forEach(function (i) { s.itemsSold += i.qty; });
+            }
+        });
+        return s;
+    }
+
+    global.SweetiisStore = {
+        ORDERS_KEY: ORDERS_KEY,
+        MUTATIONS_KEY: MUTATIONS_KEY,
+        LOW_STOCK_THRESHOLD: LOW_STOCK_THRESHOLD,
+        ADMIN_NAME: ADMIN_NAME,
+        ORDER_STATUS: ORDER_STATUS,
+        PAYMENT_STATUS: PAYMENT_STATUS,
+        SHIPPING_STATUS: SHIPPING_STATUS,
+        NEXT_STATUS: NEXT_STATUS,
+        stockOf: stockOf,
+        stockStatus: stockStatus,
+        listMutations: listMutations,
+        recordMutation: recordMutation,
+        auditStock: auditStock,
+        listOrders: listOrders,
+        getOrder: getOrder,
+        createOrder: createOrder,
+        checkOrderStock: checkOrderStock,
+        verifyPayment: verifyPayment,
+        rejectPayment: rejectPayment,
+        updateStatus: updateStatus,
+        isRevenue: isRevenue,
+        summarize: summarize
+    };
+})(window);

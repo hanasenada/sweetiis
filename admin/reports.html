@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <!-- Hanya bisa dibuka setelah login Admin (lihat ../admin-auth.js) -->
+    <script src="../admin-auth.js?v=3" data-admin-guard></script>
+    <script src="../toast.js?v=3" defer></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reports - Sweetiis Admin</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="dashboard.css">
+    <link rel="stylesheet" href="products.css">
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body class="db-body" data-admin-page="reports" data-admin-title="Reports">
+
+    <aside class="db-sidebar" id="dbSidebar"></aside>
+    <div class="db-overlay" id="dbOverlay"></div>
+
+    <div class="db-main">
+        <header class="db-topbar" id="dbTopbar"></header>
+
+        <main class="db-content ad-content">
+
+            <section class="ad-page-head">
+                <div class="db-heading">
+                    <h1>Reports</h1>
+                    <p>Laporan penjualan, pesanan, produk, dan stok dari data yang tersimpan.</p>
+                </div>
+            </section>
+
+            <!-- Filter periode -->
+            <section class="ad-card ad-section">
+                <div class="ad-toolbar" style="border-radius:10px;border-bottom:none">
+                    <span class="ad-toolbar-label">Periode</span>
+                    <select class="ad-select" id="reportPeriod" aria-label="Periode laporan">
+                        <option value="today">Hari ini</option>
+                        <option value="7">7 hari terakhir</option>
+                        <option value="30" selected>30 hari terakhir</option>
+                        <option value="month">Bulan ini</option>
+                        <option value="all">Semua data</option>
+                        <option value="custom">Rentang tanggal</option>
+                    </select>
+                    <div class="ad-range" id="customRange" hidden>
+                        <input type="date" class="ad-input-date" id="reportFrom" aria-label="Dari tanggal">
+                        <span class="ad-toolbar-label">s/d</span>
+                        <input type="date" class="ad-input-date" id="reportTo" aria-label="Sampai tanggal">
+                    </div>
+                    <span class="ad-help" id="periodLabel"></span>
+                </div>
+            </section>
+
+            <div class="ad-note" id="noDataNote" hidden></div>
+
+            <!-- 1. Ringkasan pendapatan -->
+            <section class="ad-stats" id="reportStats" aria-live="polite"></section>
+
+            <!-- 2. Laporan penjualan -->
+            <section class="ad-card ad-section">
+                <div class="ad-card-head">
+                    <h2>Laporan Penjualan</h2>
+                    <button type="button" class="pr-btn-outline ad-btn-sm" data-export="sales">Ekspor CSV</button>
+                </div>
+                <div class="ad-card-body">
+                    <p class="ad-help" style="margin-bottom:10px">Pendapatan dari pesanan dengan pembayaran terverifikasi (pesanan dibatalkan tidak dihitung).</p>
+                    <div id="salesChart"></div>
+                </div>
+                <div class="ad-table-wrap">
+                    <table class="ad-table" style="min-width:480px">
+                        <thead><tr><th>Periode</th><th class="is-num">Pesanan Terverifikasi</th><th class="is-num">Pendapatan</th></tr></thead>
+                        <tbody id="salesTable"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <div class="ad-grid-2">
+                <!-- 4. Produk terlaris -->
+                <section class="ad-card">
+                    <div class="ad-card-head">
+                        <h2>Produk Terlaris</h2>
+                        <button type="button" class="pr-btn-outline ad-btn-sm" data-export="best">Ekspor CSV</button>
+                    </div>
+                    <div class="ad-table-wrap">
+                        <table class="ad-table" style="min-width:420px">
+                            <thead><tr><th>#</th><th>Produk</th><th class="is-num">Terjual</th><th class="is-num">Pendapatan</th></tr></thead>
+                            <tbody id="bestTable"></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- Ringkasan status pesanan -->
+                <section class="ad-card">
+                    <div class="ad-card-head"><h2>Status Pesanan</h2></div>
+                    <div class="ad-card-body" id="statusSummary"></div>
+                </section>
+            </div>
+
+            <!-- 3. Laporan pesanan -->
+            <section class="ad-card ad-section">
+                <div class="ad-card-head">
+                    <h2>Laporan Pesanan</h2>
+                    <button type="button" class="pr-btn-outline ad-btn-sm" data-export="orders">Ekspor CSV</button>
+                </div>
+                <div class="ad-table-wrap">
+                    <table class="ad-table">
+                        <thead><tr><th>ID Pesanan</th><th>Tanggal</th><th>Customer</th><th class="is-num">Item</th><th class="is-num">Total</th><th>Pembayaran</th><th>Status</th></tr></thead>
+                        <tbody id="ordersTable"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 5. Laporan stok -->
+            <section class="ad-card ad-section">
+                <div class="ad-card-head">
+                    <h2>Laporan Stok</h2>
+                    <button type="button" class="pr-btn-outline ad-btn-sm" data-export="stock">Ekspor CSV</button>
+                </div>
+                <div class="ad-card-body" style="padding-bottom:0">
+                    <p class="ad-help">Stok saat ini, serta total mutasi Masuk/Keluar pada periode terpilih.</p>
+                </div>
+                <div class="ad-table-wrap">
+                    <table class="ad-table">
+                        <thead><tr><th>Produk</th><th>Kategori</th><th class="is-num">Masuk</th><th class="is-num">Keluar</th><th class="is-num">Stok Saat Ini</th><th>Status</th></tr></thead>
+                        <tbody id="stockTable"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 6. Laporan mutasi stok -->
+            <section class="ad-card ad-section">
+                <div class="ad-card-head">
+                    <h2>Laporan Mutasi Stok</h2>
+                    <button type="button" class="pr-btn-outline ad-btn-sm" data-export="mutations">Ekspor CSV</button>
+                </div>
+                <div class="ad-table-wrap">
+                    <table class="ad-table">
+                        <thead><tr><th>Tanggal &amp; Waktu</th><th>Produk</th><th>Jenis</th><th class="is-num">Jumlah</th><th class="is-num">Stok</th><th>Keterangan</th><th>Admin</th></tr></thead>
+                        <tbody id="mutationsTable"></tbody>
+                    </table>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script src="../products-data.js"></script>
+    <script src="../sweetiis-store.js"></script>
+    <script src="admin-shell.js"></script>
+    <script src="reports.js"></script>
+</body>
+</html>

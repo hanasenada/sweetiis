@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <!-- Hanya bisa dibuka setelah login Admin (lihat ../admin-auth.js) -->
+    <script src="../admin-auth.js?v=3" data-admin-guard></script>
+    <script src="../toast.js?v=3" defer></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Detail Pesanan - Sweetiis Admin</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="dashboard.css">
+    <link rel="stylesheet" href="products.css">
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body class="db-body" data-admin-page="orders" data-admin-title="Detail Pesanan">
+
+    <aside class="db-sidebar" id="dbSidebar"></aside>
+    <div class="db-overlay" id="dbOverlay"></div>
+
+    <div class="db-main">
+        <header class="db-topbar" id="dbTopbar"></header>
+
+        <main class="db-content ad-content">
+
+            <a href="orders.html" class="ad-back">
+                <svg class="db-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+                Kembali ke Orders &amp; Payments
+            </a>
+
+            <section class="ad-page-head">
+                <div class="db-heading">
+                    <h1>Detail Pesanan</h1>
+                    <p id="orderHeading">Memuat pesanan...</p>
+                </div>
+            </section>
+
+            <!-- Diisi oleh order-detail.js -->
+            <div id="orderDetail"></div>
+
+        </main>
+    </div>
+
+    <!-- ================= MODAL: VERIFIKASI ================= -->
+    <div class="pr-modal" id="verifyModal" hidden>
+        <div class="pr-modal-backdrop" data-close></div>
+        <div class="pr-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="verifyTitle">
+            <div class="pr-modal-header">
+                <h2 id="verifyTitle">Verifikasi Pembayaran</h2>
+                <button type="button" class="pr-modal-close" data-close aria-label="Tutup">
+                    <svg class="db-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+            <div class="pr-modal-body">
+                <p class="ad-help" style="margin-bottom:12px">Pastikan dana sudah diterima. Setelah diverifikasi, stok berkurang sesuai pesanan dan status menjadi Diproses.</p>
+                <div class="ad-table-wrap">
+                    <table class="ad-table" style="min-width:0">
+                        <thead><tr><th>Produk</th><th class="is-num">Dipesan</th><th class="is-num">Stok</th><th class="is-num">Sisa</th></tr></thead>
+                        <tbody id="verifyStockBody"></tbody>
+                    </table>
+                </div>
+                <small class="pr-error" id="verifyError" role="alert"></small>
+            </div>
+            <div class="pr-modal-footer">
+                <button type="button" class="pr-btn-outline" data-close>Batal</button>
+                <button type="button" class="pr-btn-primary" id="confirmVerifyBtn">Verifikasi &amp; Kurangi Stok</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= MODAL: TOLAK ================= -->
+    <div class="pr-modal" id="rejectModal" hidden>
+        <div class="pr-modal-backdrop" data-close></div>
+        <div class="pr-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="rejectTitle">
+            <div class="pr-modal-header">
+                <h2 id="rejectTitle">Tolak Pembayaran</h2>
+                <button type="button" class="pr-modal-close" data-close aria-label="Tutup">
+                    <svg class="db-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+            <div class="pr-modal-body">
+                <div class="pr-field">
+                    <label class="pr-label" for="rejectReason">Alasan penolakan</label>
+                    <textarea id="rejectReason" rows="3" maxlength="200" placeholder="Contoh: Nominal transfer tidak sesuai / bukti tidak terbaca"></textarea>
+                    <small class="ad-help">Stok tidak berubah. Pesanan tetap menunggu pembayaran dan dapat dibatalkan.</small>
+                </div>
+                <small class="pr-error" id="rejectError" role="alert"></small>
+            </div>
+            <div class="pr-modal-footer">
+                <button type="button" class="pr-btn-outline" data-close>Batal</button>
+                <button type="button" class="pr-btn-primary" id="confirmRejectBtn">Tolak Pembayaran</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= MODAL: BUKTI PEMBAYARAN ================= -->
+    <div class="pr-modal" id="proofModal" hidden>
+        <div class="pr-modal-backdrop" data-close></div>
+        <div class="pr-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="proofTitle">
+            <div class="pr-modal-header">
+                <h2 id="proofTitle">Bukti Pembayaran</h2>
+                <button type="button" class="pr-modal-close" data-close aria-label="Tutup">
+                    <svg class="db-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+            <div class="pr-modal-body">
+                <img id="proofFull" class="ad-proof-full" alt="Bukti pembayaran">
+                <p class="ad-help" id="proofCaption" style="margin-top:10px;text-align:center"></p>
+            </div>
+        </div>
+    </div>
+
+    <script src="../products-data.js"></script>
+    <script src="../sweetiis-store.js"></script>
+    <script src="admin-shell.js"></script>
+    <script src="order-detail.js"></script>
+</body>
+</html>
