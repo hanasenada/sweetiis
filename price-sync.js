@@ -232,6 +232,16 @@
         // Nama, harga, dan gambar selalu dari katalog
         originalAddToCart(product.name, product.price, imageOf(product));
         tagCartItem(product);
+        markCartUnread();
+    }
+
+    // Titik penanda di ikon keranjang navbar (cart-badge.js)
+    function markCartUnread() {
+        if (window.SweetiisCartBadge) window.SweetiisCartBadge.markUnread();
+    }
+
+    function cartTotalQty() {
+        return readList("cart").reduce(function (sum, item) { return sum + (Number(item && item.qty) || 0); }, 0);
     }
 
     function installAddToCart() {
@@ -242,7 +252,10 @@
         var wrapped = function (name, price, image) {
             var product = findByName(name);
             if (product) return addProductToCart(product);
-            return originalAddToCart.call(this, name, price, image);
+            var before = cartTotalQty();
+            var result = originalAddToCart.call(this, name, price, image);
+            if (cartTotalQty() > before) markCartUnread();
+            return result;
         };
         wrapped.__catalogSynced = true;
         window.addToCart = wrapped;

@@ -57,7 +57,7 @@
             $("orderTableBody").innerHTML = '<tr><td colspan="7" class="ad-empty"><strong>' +
                 (orders.length ? "Tidak ada pesanan yang cocok dengan filter" : "Belum ada pesanan") + "</strong>" +
                 (orders.length ? "Ubah kata kunci atau filter." :
-                    "Pesanan akan muncul setelah Customer menyelesaikan checkout (menekan “Simulasikan Pembayaran Berhasil”).") +
+                    "Pesanan akan muncul setelah Customer menyelesaikan checkout dan mengirim bukti pembayaran.") +
                 "</td></tr>";
             $("orderShowing").textContent = "";
             $("orderMore").hidden = true;
@@ -78,7 +78,8 @@
                 '<td class="is-num ad-cell-main">' + A.formatRupiah(o.total) + "</td>" +
                 '<td class="is-nowrap">' + A.paymentBadge(o.payment.status, o.status) +
                     '<span class="ad-cell-sub">' + A.escapeHtml(o.payment.method || "-") +
-                    (o.payment.proof ? " · ada bukti" : "") + "</span></td>" +
+                    (Store.paymentsOf(o).length ? " · " + Store.paymentsOf(o).length + " bukti" : o.payment.proof ? " · ada bukti" : "") +
+                    "</span></td>" +
                 "<td>" + A.orderBadge(o.status) +
                     (receipt ? '<span class="ad-cell-sub">Bukti: ' + A.escapeHtml(Store.RECEIPT_STATUS[receipt.status]) + "</span>" : "") + "</td>" +
                 '<td><a class="pr-btn-primary ad-btn-sm" href="' + url + '">Detail</a></td>' +
@@ -93,6 +94,12 @@
         $(pair[0]).addEventListener("change", function () { state[pair[1]] = this.value; state.limit = PAGE_STEP; render(); });
     });
     $("orderMore").addEventListener("click", function () { state.limit += PAGE_STEP; render(); });
+
+    // orders.html?payment=Pending: langsung tampilkan pembayaran yang menunggu verifikasi
+    var presetPayment = new URLSearchParams(location.search).get("payment");
+    if (presetPayment && $("paymentStatus").querySelector('option[value="' + presetPayment + '"]')) {
+        $("paymentStatus").value = state.payment = presetPayment;
+    }
 
     // Pesanan baru dari tab Customer langsung terlihat
     window.addEventListener("storage", function (e) {

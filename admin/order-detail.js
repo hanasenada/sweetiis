@@ -1,7 +1,8 @@
 /* =========================================================
    SWEETIIS ADMIN - DETAIL PESANAN
    order-detail.html?id=<ID pesanan>
-   Verifikasi / tolak pembayaran dan bukti penerimaan, ubah status,
+   Verifikasi / tolak bukti pembayaran (foto di payment-proof-store.js)
+   dan bukti penerimaan (foto di receipt-store.js), ubah status,
    riwayat status.
    Logika stok & status ada di sweetiis-store.js.
 ========================================================= */
@@ -63,15 +64,39 @@
         return card("Riwayat Status", '<ul class="ad-timeline">' + items + "</ul>");
     }
 
+    // Semua bukti pembayaran (order.payments), terbaru di atas. Foto dimuat loadPhotos().
+    function paymentProofs(list) {
+        return list.slice().reverse().map(function (x) {
+            return '<div class="ad-receipt">' +
+                '<img class="ad-proof-thumb" data-payment="' + esc(x.id) + '" alt="Foto bukti pembayaran" title="Klik untuk memperbesar" hidden>' +
+                '<p class="ad-help" data-payment-state="' + esc(x.id) + '">Memuat foto...</p>' +
+                '<dl class="ad-dl" style="margin-top:12px">' +
+                    "<dt>Status</dt><dd>" + A.paymentBadge(x.status, order.status) + "</dd>" +
+                    "<dt>Metode</dt><dd>" + esc(x.method) + "</dd>" +
+                    "<dt>Dikirim</dt><dd>" + esc(A.formatDateTime(x.submittedAt)) + "</dd>" +
+                    (x.verifiedAt ? "<dt>Disetujui</dt><dd>" + esc(x.verifiedBy) + " · " + esc(A.formatDateTime(x.verifiedAt)) + "</dd>" : "") +
+                    (x.rejectedAt ? "<dt>Ditolak</dt><dd>" + esc(x.rejectedBy) + " · " + esc(A.formatDateTime(x.rejectedAt)) + "</dd>" : "") +
+                    (x.rejectReason ? "<dt>Alasan</dt><dd>" + esc(x.rejectReason) + "</dd>" : "") +
+                "</dl></div>";
+        }).join("");
+    }
+
     function paymentCard() {
         var p = order.payment;
-        var proof = p.proof
+        var list = Store.paymentsOf(order);
+        // Pesanan lama: satu bukti tersimpan langsung di order.payment.proof
+        var proof = list.length ? paymentProofs(list) : p.proof
             ? '<img src="' + esc(p.proof) + '" class="ad-proof-thumb" id="proofThumb" alt="Bukti pembayaran" title="Klik untuk memperbesar">' +
               '<button type="button" class="pr-btn-outline ad-btn-sm ad-btn-block" id="viewProofBtn" style="margin-top:10px">Lihat Bukti</button>'
             : '<p class="ad-help">' + (p.proofName ? esc(p.proofName) : "Tidak ada bukti pembayaran yang diunggah.") + "</p>";
 
         var info = "";
-        if (p.status === "Verified") {
+        if (list.length) {
+            // Waktu & alasan sudah tampil per bukti di atas
+            if (p.status === "Rejected" && order.status === "Waiting Payment") {
+                info = '<p class="ad-help" style="margin-top:12px">Menunggu Customer mengirim bukti pembayaran baru.</p>';
+            }
+        } else if (p.status === "Verified") {
             info = '<p class="ad-help" style="margin-top:12px">Diverifikasi oleh ' + esc(p.verifiedBy) + " · " +
                    esc(A.formatDateTime(p.verifiedAt)) + "</p>";
         } else if (p.status === "Rejected") {
@@ -80,14 +105,16 @@
         }
 
         var actions = "";
-        if (p.status === "Pending" && order.status === "Waiting Payment") {
+        if (p.status === "Pending" && order.status === "Waiting Payment" && (list.length || p.proof)) {
             var problems = Store.checkOrderStock(order);
             actions = (problems.length
                     ? '<div class="ad-note is-warn" style="margin:14px 0 0"><span><strong>Stok tidak mencukupi:</strong> ' +
                       esc(problems.join("; ")) + ". Tambah stok di Manage Inventory sebelum verifikasi.</span></div>"
                     : "") +
                 '<div class="ad-actions" style="margin-top:14px">' +
-                    '<button type="button" class="pr-btn-primary ad-btn-sm" id="verifyBtn"' + (problems.length ? " disabled" : "") +
+                    // Bukti baru: aktif setelah fotonya tampil, pembayaran tidak disetujui tanpa dilihat
+                    '<button type="button" class="pr-btn-primary ad-btn-sm" id="verifyBtn"' +
+                        (problems.length || list.length ? " disabled" : "") + (problems.length ? ' data-no-stock="1"' : "") +
                         ">Verifikasi Pembayaran</button>" +
                     '<button type="button" class="pr-btn-outline ad-btn-sm ad-btn-danger" id="rejectBtn">Tolak</button>' +
                 "</div>";
@@ -100,7 +127,8 @@
                 "<dt>Status</dt><dd>" + A.paymentBadge(p.status, order.status) + "</dd>" +
                 "<dt>Dikirim</dt><dd>" + esc(A.formatDateTime(p.submittedAt)) + "</dd>" +
             "</dl>" +
-            '<p class="pr-label" style="margin:16px 0 8px">Bukti Pembayaran</p>' + proof + info + actions);
+            '<p class="pr-label" style="margin:16px 0 8px">Bukti Pembayaran' + (list.length > 1 ? " (" + list.length + " bukti)" : "") + "</p>" +
+            proof + info + actions);
     }
 
     function shippingCard() {
@@ -187,33 +215,46 @@
                 '<div class="ad-col">' + paymentCard() + shippingCard() + receiptCard() + statusCard() + "</div>" +
             "</div>";
         bindActions();
-        loadReceiptPhotos();
+        loadPhotos();
     }
 
     var photoUrls = []; // URL foto dari tampilan sebelumnya, dilepas saat dirender ulang
 
-    function loadReceiptPhotos() {
+    // Foto bukti pembayaran dan bukti penerimaan dari dua penyimpanan terpisah
+    function loadPhotos() {
         photoUrls.forEach(function (u) { URL.revokeObjectURL(u); });
         photoUrls = [];
+        Store.paymentsOf(order).forEach(function (x) {
+            loadPhoto(window.SweetiisPaymentProofs, x.imageKey, "payment", x.id, function () {
+                var verify = $("verifyBtn");
+                if (x.status === "Pending" && verify && !verify.getAttribute("data-no-stock")) verify.disabled = false;
+            }, "Bukti Pembayaran", (x.fileName ? x.fileName + " · " : "") + x.method + " · " + A.formatRupiah(x.amount) +
+               " · " + A.formatDateTime(x.submittedAt));
+        });
         Store.receiptsOf(order).forEach(function (r) {
-            var img = document.querySelector('[data-receipt="' + r.id + '"]');
-            var state = document.querySelector('[data-receipt-state="' + r.id + '"]');
-            window.SweetiisReceipts.load(r.imageKey).then(function (blob) {
-                if (!document.body.contains(img)) return; // sudah dirender ulang
-                if (!blob) { state.textContent = "Foto tidak ditemukan di browser ini."; return; }
-                img.onload = function () {
-                    state.hidden = true;
-                    if (r.status === "Pending" && $("approveReceiptBtn")) $("approveReceiptBtn").disabled = false;
-                };
-                img.src = URL.createObjectURL(blob);
-                photoUrls.push(img.src);
-                img.hidden = false;
-                img.addEventListener("click", function () {
-                    showProof("Bukti Penerimaan", img.src, (r.fileName ? r.fileName + " · " : "") + A.formatDateTime(r.uploadedAt));
-                });
-            }).catch(function () {
-                state.textContent = "Foto gagal dimuat dari penyimpanan browser.";
-            });
+            loadPhoto(window.SweetiisReceipts, r.imageKey, "receipt", r.id, function () {
+                if (r.status === "Pending" && $("approveReceiptBtn")) $("approveReceiptBtn").disabled = false;
+            }, "Bukti Penerimaan", (r.fileName ? r.fileName + " · " : "") + A.formatDateTime(r.uploadedAt));
+        });
+    }
+
+    function loadPhoto(photos, key, kind, id, onShown, title, caption) {
+        var img = document.querySelector("[data-" + kind + '="' + id + '"]');
+        var state = document.querySelector("[data-" + kind + '-state="' + id + '"]');
+        if (!photos) { state.textContent = "Penyimpanan foto gagal dimuat."; return; }
+        photos.load(key).then(function (blob) {
+            if (!document.body.contains(img)) return; // sudah dirender ulang
+            if (!blob) { state.textContent = "Foto tidak ditemukan di browser ini."; return; }
+            img.onload = function () {
+                state.hidden = true;
+                onShown();
+            };
+            img.src = URL.createObjectURL(blob);
+            photoUrls.push(img.src);
+            img.hidden = false;
+            img.addEventListener("click", function () { showProof(title, img.src, caption); });
+        }).catch(function () {
+            state.textContent = "Foto gagal dimuat dari penyimpanan browser.";
         });
     }
 

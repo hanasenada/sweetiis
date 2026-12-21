@@ -2159,58 +2159,10 @@ button.faq-question:focus-visible{
 
     padding:50px;
 
-    background:
-    linear-gradient(
-        rgba(158,27,50,.45),
-        rgba(158,27,50,.45)
-    ),
-    url("images/Klapatart Large.jpeg");
+    background:url("images/Klapatart Large.jpeg");
 
     background-size:cover;
     background-position:center;
-}
-
-.newsletter-card h2{
-    font-size:50px;
-    line-height:1.1;
-    font-weight:650;
-
-    margin-bottom:20px;
-}
-
-.newsletter-card p{
-    font-size:18px;
-    line-height:1.5;
-
-    margin-bottom:35px;
-}
-
-.newsletter-card input{
-    width:100%;
-    height:55px;
-
-    border:none;
-    border-radius:30px;
-
-    padding:0 20px;
-
-    margin-bottom:20px;
-}
-
-.newsletter-card button{
-    width:100%;
-    height:65px;
-
-    background:#F3DDE7;
-
-    border:none;
-
-    border-radius:35px;
-
-    color:#9E1B32;
-
-    font-size:20px;
-    font-weight:700;
 }
 
 /* contact info - location */
@@ -2223,58 +2175,24 @@ button.faq-question:focus-visible{
 
     border-radius:30px;
 
+    /* Lapisan pink pastel ke maroon transparan; foto tetap jelas */
     background:
     linear-gradient(
-        rgba(158,27,50,0.55),
-        rgba(158,27,50,0.55)
+        160deg,
+        rgba(248,214,226,0.30) 0%,
+        rgba(232,160,182,0.18) 50%,
+        rgba(141,46,67,0.30) 100%
     ),
     url("images/Klapatart Large.jpeg");
 
     background-size:cover;
     background-position:center;
 
+    box-shadow:
+        0 0 0 6px #F6E1E8,
+        0 18px 36px rgba(141,46,67,0.18);
+
     color:white;
-}
-
-.newsletter-card h2{
-    font-size:42px;
-    margin-bottom:15px;
-}
-
-.newsletter-card p{
-    font-size:16px;
-    line-height:1.5;
-
-    margin-bottom:25px;
-}
-
-.newsletter-card input{
-    width:100%;
-    height:55px;
-
-    border:none;
-    border-radius:30px;
-
-    padding:0 20px;
-
-    margin-bottom:20px;
-}
-
-.newsletter-card button{
-    width:100%;
-    height:55px;
-
-    border:none;
-    border-radius:30px;
-
-    background:#f7dce7;
-
-    color:#9E1B32;
-
-    font-size:18px;
-    font-weight:700;
-
-    cursor:pointer;
 }
 
 .contact-info{
@@ -2505,6 +2423,51 @@ button.faq-question:focus-visible{
 .input-group input::placeholder,
 .address-group textarea::placeholder{
     color:#9A9A9A;
+}
+
+/* Pesan validasi Full Name / Phone Number (cart.html) */
+.shipping-form .field-error:not(:empty){
+    margin-top:6px;
+    color:#B3261E;
+    font-size:14px;
+}
+
+.shipping-form input[aria-invalid="true"],
+.shipping-form textarea[aria-invalid="true"]{
+    border-color:#B3261E;
+}
+
+/* Profil belum lengkap: arahkan ke profile.html (cart.html) */
+.profile-fill-note{
+    margin:-20px 0 24px;
+    padding:12px 14px;
+    border-radius:10px;
+    background:#F3E3E8;
+    color:#5A2D2D;
+    font-size:14px;
+    line-height:1.5;
+}
+
+.profile-fill-note a{
+    color:#8D2E43;
+    font-weight:600;
+}
+
+/* Titik penanda produk baru di ikon keranjang (cart-badge.js) */
+nav .icons a[href="cart.html"]{
+    position:relative;
+}
+
+nav .icons a.has-cart-dot::after{
+    content:"";
+    position:absolute;
+    top:2px;
+    right:-3px;
+    width:11px;
+    height:11px;
+    border:2px solid #ffffff;
+    border-radius:50%;
+    background:#E0262F;
 }
 
 .order-items{
@@ -2995,43 +2958,56 @@ body{
 
 .success-buttons{
     display:flex;
+    flex-wrap:wrap;
     justify-content:center;
-    gap:20px;
+    gap:16px 20px;
+    padding:0 20px;
+}
+
+.status-btn,
+.home-btn{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+
+    width:220px;
+    min-height:56px;
+    padding:10px 20px;
+
+    border:2px solid #8D2E43;
+    border-radius:40px;
+
+    font-size:16px;
+    font-weight:600;
+    line-height:1.3;
+    text-decoration:none;
+
+    cursor:pointer;
+    transition:background .2s;
 }
 
 .status-btn{
-    width:200px;
-    height:65px;
-
-    border:none;
-    border-radius:40px;
-
     background:#8D2E43;
-
     color:white;
+}
 
-    font-size:16px;
-    font-weight:600;
-
-    cursor:pointer;
+.status-btn:hover{
+    background:#742236;
 }
 
 .home-btn{
-    width:200px;
-    height:60px;
-
-    border-radius:40px;
-
     background:white;
-
-    border:2px solid #8D2E43;
-
     color:#8D2E43;
+}
 
-    font-size:16px;
-    font-weight:600;
+.home-btn:hover{
+    background:#F8EEF1;
+}
 
-    cursor:pointer;
+.status-btn:focus-visible,
+.home-btn:focus-visible{
+    outline:2px solid #8D2E43;
+    outline-offset:3px;
 }
 
 .checkout-steps{
@@ -3091,7 +3067,7 @@ body{
 .register-card{
 
     width:760px;
-    height:450px;
+    min-height:450px;
 
     background:white;
 
@@ -3149,6 +3125,43 @@ body{
     outline:none;
 
     transition:0.3s;
+}
+
+/* Jenis kelamin: tampilan sama dengan input */
+.register-left select{
+
+    height:38px;
+
+    margin-bottom:12px;
+
+    padding:0 11px;
+
+    border:1px solid #8F8F8F;
+
+    border-radius:8px;
+
+    font-size:14px;
+
+    background:#F5F5F5;
+
+    color:#333;
+}
+
+.register-left select:invalid{
+    color:#757575;
+}
+
+.register-left [aria-invalid="true"]{
+    border-color:#B3261E;
+}
+
+.register-error:not(:empty){
+
+    margin:-4px 0 12px;
+
+    color:#B3261E;
+
+    font-size:13px;
 }
 
 .register-btn{
@@ -3862,8 +3875,27 @@ body{
 }
 
 .confirm-payment-btn:disabled{
-    opacity:0.7;
-    cursor:wait;
+    opacity:0.6;
+    cursor:not-allowed;
+}
+
+/* Upload bukti pembayaran (komponen co- dari customer-orders.css) */
+.pay-upload{
+    margin-top:24px;
+    text-align:center;
+}
+
+.pay-upload-title{
+    color:#8D2E43;
+    font-size:18px;
+    font-weight:600;
+}
+
+.pay-upload-text{
+    margin:6px 0 14px;
+    color:#7A5A63;
+    font-size:14px;
+    line-height:1.5;
 }
 
 /* =========================================
@@ -4046,10 +4078,6 @@ body{
         flex:none;
     }
 
-    .contact-section .newsletter-card h2{
-        font-size:38px;
-    }
-
     .contact-info{
         width:auto;
         margin:60px 40px;
@@ -4143,6 +4171,8 @@ body{
     .contact-section .newsletter-card{
         width:100%;
         height:auto;
+        aspect-ratio:4 / 3; /* hanya gambar, tanpa isi teks */
+        max-height:380px;
     }
 
     .contact-info{
@@ -4431,10 +4461,6 @@ body{
         padding:32px 24px;
     }
 
-    .contact-section .newsletter-card h2{
-        font-size:30px;
-    }
-
     .contact-info{
         margin:20px 20px 40px;
     }
@@ -4487,6 +4513,17 @@ body{
 
     .success-page .status-badge{
         padding:6px 12px;
+    }
+
+    .success-page .success-buttons{
+        flex-direction:column;
+        align-items:center;
+    }
+
+    .success-page .status-btn,
+    .success-page .home-btn{
+        width:100%;
+        max-width:320px;
     }
 
     /* Cart */
@@ -4745,7 +4782,8 @@ body{
     }
 
     .login-card .input-group input,
-    .register-card .register-left input{
+    .register-card .register-left input,
+    .register-card .register-left select{
         width:100%;
         height:46px;
         font-size:16px;

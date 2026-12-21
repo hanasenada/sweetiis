@@ -20,13 +20,15 @@
             ["Total Pendapatan", A.formatRupiah(s.revenue), s.verifiedOrders + " pesanan terverifikasi", "is-maroon"],
             ["Total Pesanan", A.formatNumber(s.totalOrders), "Semua pesanan tersimpan", ""],
             ["Menunggu Pembayaran", A.formatNumber(s.waitingPayment), "Pembayaran ditolak / belum ada", "is-danger"],
-            ["Menunggu Verifikasi", A.formatNumber(s.pendingVerification), "Pembayaran belum terverifikasi", "is-warn"],
+            ["Menunggu Verifikasi", A.formatNumber(s.pendingVerification), "Bukti pembayaran perlu dicek", "is-warn",
+                s.pendingVerification ? "orders.html?payment=Pending" : ""],
             ["Sedang Diproses", A.formatNumber(s.processing + s.shipped), s.shipped + " di antaranya dikirim", ""],
             ["Selesai", A.formatNumber(s.completed), "Pesanan diterima", "is-ok"]
         ];
         $("dashStats").innerHTML = cards.map(function (c) {
             return '<article class="ad-stat ' + c[3] + '"><p class="ad-stat-label">' + c[0] + '</p>' +
-                   '<p class="ad-stat-value">' + c[1] + '</p><p class="ad-stat-hint">' + A.escapeHtml(c[2]) + "</p></article>";
+                   '<p class="ad-stat-value">' + c[1] + '</p><p class="ad-stat-hint">' + A.escapeHtml(c[2]) +
+                   (c[4] ? ' · <a class="ad-link" href="' + c[4] + '">Periksa</a>' : "") + "</p></article>";
         }).join("");
     }
 

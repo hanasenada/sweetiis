@@ -52,9 +52,6 @@
         <section class="profile-header" aria-labelledby="profileName">
             <div class="profile-avatar">
                 <span id="profileInitials" aria-hidden="true"></span>
-                <button type="button" class="profile-avatar-edit" data-unavailable="Ubah foto profil" aria-label="Ubah foto profil">
-                    <img src="images/profile/edit-avatar.svg" alt="">
-                </button>
             </div>
 
             <h1 id="profileName">Pelanggan Sweetiis</h1>
@@ -87,12 +84,13 @@
                     </div>
                 </div>
 
-                <!-- Belum ada kolom jenis kelamin pada tabel customer -->
+                <!-- Dari data registrasi (customer-account.js). Tabel customer
+                     di database belum memiliki kolom jenis kelamin. -->
                 <div class="profile-info-card">
                     <img src="images/profile/gender.svg" alt="">
                     <div>
                         <dt>Jenis Kelamin</dt>
-                        <dd>Belum tersedia</dd>
+                        <dd id="profileGender">Belum tersedia</dd>
                     </div>
                 </div>
             </dl>
@@ -110,12 +108,29 @@
                     <img src="images/profile/home.svg" alt="">
                     <h3>Rumah Utama</h3>
                     <span class="profile-tag" id="profileAddressTag" hidden>Utama</span>
-                    <button type="button" class="profile-address-edit" data-unavailable="Ubah alamat" aria-label="Ubah alamat">
+                    <button type="button" class="profile-address-edit" id="addressEditBtn" aria-label="Ubah alamat" hidden>
                         <img src="images/profile/location.svg" alt="">
                         Ubah
                     </button>
                 </div>
                 <p id="profileAddress">Alamat belum tersedia</p>
+
+                <!-- Belum ada alamat tersimpan -->
+                <button type="button" class="profile-address-add" id="addressAddBtn" hidden>+ Tambah Alamat</button>
+
+                <!-- Tambah / ubah alamat (profile.js) -->
+                <form class="profile-address-form" id="addressForm" novalidate hidden>
+                    <label for="addressInput">Alamat lengkap</label>
+                    <textarea id="addressInput" rows="3" maxlength="300"
+                              autocomplete="street-address"
+                              placeholder="contoh: Jln.Letjend  S parman III NO 12b"
+                              aria-describedby="addressError"></textarea>
+                    <small class="profile-address-error" id="addressError" role="alert"></small>
+                    <div class="profile-address-actions">
+                        <button type="button" class="profile-btn-outline" id="addressCancelBtn">Batal</button>
+                        <button type="submit" class="profile-btn">Simpan</button>
+                    </div>
+                </form>
             </div>
         </section>
 
@@ -130,13 +145,6 @@
                         Riwayat Pesanan
                         <img class="profile-chevron" src="images/profile/chevron.svg" alt="">
                     </a>
-                </li>
-                <li>
-                    <button type="button" data-unavailable="Voucher Saya">
-                        <span class="profile-menu-icon"><img src="images/profile/voucher.svg" alt=""></span>
-                        Voucher Saya
-                        <img class="profile-chevron" src="images/profile/chevron.svg" alt="">
-                    </button>
                 </li>
                 <li>
                     <a href="contact-us.html">
@@ -160,6 +168,8 @@
 
     <script src="toast.js?v=3"></script>
     <script src="customer-session.js"></script>
-    <script src="profile.js?v=2"></script>
+    <script src="customer-account.js"></script>
+    <script src="profile.js?v=3"></script>
+<script src="cart-badge.js"></script>
 </body>
 </html>

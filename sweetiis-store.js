@@ -10,6 +10,8 @@
      sweetiisStockMutations  -> mutasi_stok
      sweetiisOrders          -> pesanan + detail_pesanan + pembayaran
                                 + pengiriman + riwayat_status_pesanan
+                                + pembayaran (order.payments; fotonya di
+                                IndexedDB, lihat payment-proof-store.js)
                                 + bukti_penerimaan (order.receipts; fotonya
                                 di IndexedDB, lihat receipt-store.js)
 
@@ -21,6 +23,18 @@
      mutasi_stok.jenis_mutasi    : Masuk, Keluar
      bukti_penerimaan.status_verifikasi (06_migration_v2.sql):
                                    Pending, Approved, Rejected
+
+   Aturan bukti pembayaran (berbeda dari bukti penerimaan barang):
+   - Customer mengunggah foto bukti saat checkout; pesanan dibuat
+     dengan status Waiting Payment dan pembayaran Pending.
+   - Setiap bukti yang dikirim = satu baris di order.payments (tabel
+     pembayaran). Bukti lama tidak pernah dihapus atau ditimpa.
+   - Bukti baru hanya boleh dikirim jika bukti terakhir Rejected.
+   - order.payment = ringkasan pembayaran terbaru (untuk badge,
+     filter, dan laporan).
+   - Admin menyetujui -> Verified, pesanan Processing, stok berkurang.
+     Admin menolak -> Rejected (alasan wajib), pesanan tetap
+     Waiting Payment.
 
    Aturan stok:
    - Pesanan baru TIDAK mengurangi stok.
@@ -69,6 +83,8 @@
         "Shipped": "Dikirim",
         "Delivered": "Diterima"
     };
+    // Sesuai CHECK pembayaran.metode_pembayaran
+    var PAYMENT_METHODS = ["QRIS", "Transfer Bank"];
     var RECEIPT_STATUS = {
         "Pending": "Menunggu Verifikasi Admin",
         "Approved": "Disetujui",
@@ -268,10 +284,100 @@
         return "#UMKM-" + Math.floor(100000 + Math.random() * 900000);
     }
 
-    // Dipanggil oleh checkout-order.js saat Customer membayar di cart.html
+    /* ---------------- Bukti pembayaran ---------------- */
+
+    function paymentsOf(order) {
+        return order && Array.isArray(order.payments) ? order.payments : [];
+    }
+
+    function latestPayment(order) {
+        var list = paymentsOf(order);
+        return list.length ? list[list.length - 1] : null;
+    }
+
+    // photo: { key (kunci foto di payment-proof-store.js), name, type, size }
+    function newPayment(method, amount, photo) {
+        return {
+            id: makeId("PAY-"),
+            method: method,
+            amount: amount,
+            imageKey: photo.key,
+            fileName: String(photo.name || ""),
+            fileType: String(photo.type || ""),
+            fileSize: Number(photo.size) || 0,
+            submittedAt: nowISO(),
+            status: "Pending",
+            verifiedAt: null,
+            verifiedBy: null,
+            rejectedAt: null,
+            rejectedBy: null,
+            rejectReason: ""
+        };
+    }
+
+    function paymentInputError(method, photo) {
+        if (PAYMENT_METHODS.indexOf(method) === -1) return "Pilih metode pembayaran QRIS atau Transfer Bank.";
+        if (!photo || !photo.key) return "Foto bukti pembayaran belum tersimpan.";
+        return "";
+    }
+
+    // order.payment mengikuti bukti pembayaran terbaru
+    function syncPayment(order) {
+        var p = latestPayment(order);
+        if (!p) return;
+        order.payment = {
+            paymentId: p.id,
+            method: p.method,
+            amount: p.amount,
+            proof: null,
+            proofName: p.fileName,
+            status: p.status,
+            submittedAt: p.submittedAt,
+            verifiedAt: p.verifiedAt,
+            verifiedBy: p.verifiedBy,
+            rejectedAt: p.rejectedAt,
+            rejectedBy: p.rejectedBy,
+            rejectReason: p.rejectReason
+        };
+    }
+
+    // Boleh mengirim bukti pembayaran (baru / ulang) untuk pesanan ini?
+    function checkPayment(order, email) {
+        if (!order || !isOwner(order, email)) return fail("Pesanan tidak ditemukan di akun Anda.");
+        if (order.status === "Cancelled") return fail("Pesanan ini dibatalkan.");
+        if (order.payment.status === "Verified" || order.status !== "Waiting Payment") {
+            return fail("Pembayaran pesanan ini sudah diverifikasi.");
+        }
+        if (order.payment.status === "Pending" && (latestPayment(order) || order.payment.proof)) {
+            return fail("Bukti pembayaran sedang menunggu verifikasi Admin.");
+        }
+        return ok();
+    }
+
+    // Kirim ulang bukti setelah bukti sebelumnya ditolak
+    function submitPayment(id, email, method, photo) {
+        return transaction(function () {
+            var order = getOrder(id);
+            var allowed = checkPayment(order, email);
+            if (!allowed.ok) return allowed;
+            var invalid = paymentInputError(method, photo);
+            if (invalid) return fail(invalid);
+
+            var payment = newPayment(method, order.total, photo);
+            order.payments = paymentsOf(order).concat(payment);
+            syncPayment(order);
+            addHistory(order, order.status, order.status, "Customer",
+                       "Bukti pembayaran baru dikirim (" + method + "); menunggu verifikasi Admin.");
+            if (!saveOrder(order)) return fail("Bukti pembayaran gagal disimpan (penyimpanan browser penuh?).");
+            return ok({ order: order, payment: payment });
+        });
+    }
+
+    // Dipanggil oleh checkout-order.js saat Customer mengirim bukti pembayaran di cart.html
     // input: { id, customer:{name,email,phone,address}, items:[{productId,name,price,qty,image}],
-    //          method, proof (data URL / null), proofName }
-    // customer.email = email sesi Customer, penanda pemilik pesanan
+    //          method, paymentProof: { key, name, type, size } }
+    // customer.email = email sesi Customer, penanda pemilik pesanan.
+    // Tanpa paymentProof (data lama/uji) pesanan dibuat tanpa baris pembayaran.
     function createOrder(input) {
         var items = (input.items || []).filter(function (i) { return i && Number(i.qty) > 0; })
             .map(function (i) {
@@ -322,12 +428,20 @@
                 rejectedBy: null,
                 rejectReason: ""
             },
+            payments: [],
             shipping: { address: String(customer.address || "").trim(), status: "Preparing", shippedAt: null, deliveredAt: null },
             stock: { deducted: false, deductedAt: null, returned: false, returnedAt: null },
             history: []
         };
+        if (input.paymentProof) {
+            var invalid = paymentInputError(order.payment.method, input.paymentProof);
+            if (invalid) return fail(invalid);
+            order.payments.push(newPayment(order.payment.method, order.total, input.paymentProof));
+            syncPayment(order);
+        }
         addHistory(order, null, "Waiting Payment", "Customer",
-                   "Pesanan dibuat (" + order.payment.method + ").");
+                   "Pesanan dibuat (" + order.payment.method + ")" +
+                   (order.payments.length ? "; bukti pembayaran dikirim, menunggu verifikasi Admin." : "."));
         orders.push(order);
         if (!writeList(ORDERS_KEY, orders)) return fail("Pesanan gagal disimpan (penyimpanan browser penuh?).");
         return ok({ order: order });
@@ -380,6 +494,8 @@
                 return fail("Pembayaran pesanan ini sudah diverifikasi sebelumnya; stok tidak dikurangi lagi.");
             }
             if (order.payment.status !== "Pending") return fail("Tidak ada pembayaran yang menunggu verifikasi.");
+            var payment = latestPayment(order);
+            if (!payment && !order.payment.proof) return fail("Belum ada bukti pembayaran untuk diverifikasi.");
 
             var problems = checkOrderStock(order);
             if (problems.length) {
@@ -395,6 +511,12 @@
             order.payment.status = "Verified";
             order.payment.verifiedAt = at;
             order.payment.verifiedBy = admin;
+            if (payment) {
+                payment.status = "Verified";
+                payment.verifiedAt = at;
+                payment.verifiedBy = admin;
+                syncPayment(order);
+            }
             order.stock.deducted = true;
             order.stock.deductedAt = at;
             var from = order.status;
@@ -413,10 +535,13 @@
             var order = getOrder(id);
             if (!order) return fail("Pesanan tidak ditemukan.");
             if (order.payment.status !== "Pending") return fail("Tidak ada pembayaran yang menunggu verifikasi.");
-            order.payment.status = "Rejected";
-            order.payment.rejectedAt = nowISO();
-            order.payment.rejectedBy = admin;
-            order.payment.rejectReason = reason;
+            var payment = latestPayment(order);
+            var target = payment || order.payment; // data lama tanpa order.payments
+            target.status = "Rejected";
+            target.rejectedAt = nowISO();
+            target.rejectedBy = admin;
+            target.rejectReason = reason;
+            syncPayment(order);
             addHistory(order, order.status, order.status, admin, "Pembayaran ditolak: " + reason);
             if (!saveOrder(order)) return fail("Pesanan gagal disimpan.");
             return ok({ order: order });
@@ -633,6 +758,7 @@
         PAYMENT_STATUS: PAYMENT_STATUS,
         SHIPPING_STATUS: SHIPPING_STATUS,
         RECEIPT_STATUS: RECEIPT_STATUS,
+        PAYMENT_METHODS: PAYMENT_METHODS,
         NEXT_STATUS: NEXT_STATUS,
         stockOf: stockOf,
         stockStatus: stockStatus,
@@ -645,6 +771,10 @@
         checkOrderStock: checkOrderStock,
         verifyPayment: verifyPayment,
         rejectPayment: rejectPayment,
+        paymentsOf: paymentsOf,
+        latestPayment: latestPayment,
+        checkPayment: checkPayment,
+        submitPayment: submitPayment,
         updateStatus: updateStatus,
         listOrdersOf: listOrdersOf,
         getOrderOf: getOrderOf,

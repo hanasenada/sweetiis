@@ -18,13 +18,17 @@
      SweetiisReceipts.load(key)   -> Blob, atau null jika tidak ada
      SweetiisReceipts.remove(key)
 
+   Pemeriksaan foto dan cara penyimpanan ini juga dipakai bukti
+   pembayaran lewat SweetiisPhotoStore.create() (payment-proof-store.js),
+   tetapi dengan database IndexedDB sendiri, jadi kedua jenis bukti
+   tidak pernah bercampur.
+
    Dipakai oleh: customer-orders.js, admin/order-detail.js.
 ========================================================= */
 
 (function (global) {
     "use strict";
 
-    var DB_NAME = "sweetiisReceipts";
     var STORE = "photos";
     var MAX_BYTES = 5 * 1024 * 1024;
 
@@ -82,47 +86,64 @@
 
     /* ---------------- IndexedDB ---------------- */
 
-    function open() {
-        return new Promise(function (resolve, reject) {
-            var request = indexedDB.open(DB_NAME, 1);
-            request.onupgradeneeded = function () { request.result.createObjectStore(STORE); };
-            request.onsuccess = function () { resolve(request.result); };
-            request.onerror = function () { reject(request.error); };
-        });
-    }
+    // Satu penyimpanan foto per jenis bukti (nama database berbeda)
+    function create(dbName, keyPrefix) {
 
-    // work(store) mengembalikan IDBRequest; hasilnya diberikan setelah
-    // transaksi benar-benar selesai
-    function run(mode, work) {
-        return open().then(function (db) {
+        // Tanpa version: buka versi yang ada (versi baru dibuat bila belum ada)
+        function open(version) {
             return new Promise(function (resolve, reject) {
-                var tx = db.transaction(STORE, mode);
-                var request = work(tx.objectStore(STORE));
-                tx.oncomplete = function () { db.close(); resolve(request.result); };
-                tx.onabort = tx.onerror = function () { db.close(); reject(tx.error || request.error); };
+                var request = version ? indexedDB.open(dbName, version) : indexedDB.open(dbName);
+                request.onupgradeneeded = function () {
+                    if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE);
+                };
+                request.onsuccess = function () {
+                    var db = request.result;
+                    if (db.objectStoreNames.contains(STORE)) { resolve(db); return; }
+                    // Database ada tetapi tanpa tempat foto (mis. dibuat alat lain): tambahkan
+                    var next = db.version + 1;
+                    db.close();
+                    open(next).then(resolve, reject);
+                };
+                request.onerror = function () { reject(request.error); };
             });
-        });
-    }
+        }
 
-    // Kunci selalu baru dan memakai add(), jadi foto lama tidak tertimpa
-    function save(photo) {
-        var key = "receipt-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
-        return readBuffer(photo.blob).then(function (buffer) {
-            return run("readwrite", function (store) {
-                return store.add({ type: photo.type, data: buffer }, key);
+        // work(store) mengembalikan IDBRequest; hasilnya diberikan setelah
+        // transaksi benar-benar selesai
+        function run(mode, work) {
+            return open().then(function (db) {
+                return new Promise(function (resolve, reject) {
+                    var tx = db.transaction(STORE, mode);
+                    var request = work(tx.objectStore(STORE));
+                    tx.oncomplete = function () { db.close(); resolve(request.result); };
+                    tx.onabort = tx.onerror = function () { db.close(); reject(tx.error || request.error); };
+                });
             });
-        }).then(function () { return key; });
+        }
+
+        // Kunci selalu baru dan memakai add(), jadi foto lama tidak tertimpa
+        function save(photo) {
+            var key = keyPrefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+            return readBuffer(photo.blob).then(function (buffer) {
+                return run("readwrite", function (store) {
+                    return store.add({ type: photo.type, data: buffer }, key);
+                });
+            }).then(function () { return key; });
+        }
+
+        function load(key) {
+            return run("readonly", function (store) { return store.get(key); }).then(function (row) {
+                return row ? new Blob([row.data], { type: row.type }) : null;
+            });
+        }
+
+        function remove(key) {
+            return run("readwrite", function (store) { return store.delete(key); });
+        }
+
+        return { read: read, save: save, load: load, remove: remove };
     }
 
-    function load(key) {
-        return run("readonly", function (store) { return store.get(key); }).then(function (row) {
-            return row ? new Blob([row.data], { type: row.type }) : null;
-        });
-    }
-
-    function remove(key) {
-        return run("readwrite", function (store) { return store.delete(key); });
-    }
-
-    global.SweetiisReceipts = { read: read, save: save, load: load, remove: remove };
+    global.SweetiisPhotoStore = { read: read, create: create };
+    global.SweetiisReceipts = create("sweetiisReceipts", "receipt-");
 })(window);

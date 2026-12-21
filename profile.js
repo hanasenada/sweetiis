@@ -1,16 +1,18 @@
 /* =========================================================
    SWEETIIS - PROFIL PELANGGAN (profile.html)
 
-   Sesi Customer (customer-session.js) hanya menyimpan email yang
-   diketik saat login. Nama, telepon, dan alamat tampil sebagai
-   "belum tersedia" sampai backend memberikan data Customer.
+   Data diambil dari akun Customer yang sedang login
+   (customer-account.js, localStorage "sweetiisCustomers" - mode demo,
+   belum dari database). Data yang memang belum ada tampil sebagai
+   "Belum tersedia".
 
    Titik integrasi (dipanggil setelah data diterima dari backend):
 
      SweetiisProfile.setCustomer(customer)
 
    Nama field mengikuti tabel customer di
-   database/02_create_tables.sql: nama, email, no_telepon, alamat.
+   database/02_create_tables.sql: nama, email, no_telepon, alamat,
+   ditambah jenis_kelamin (kolomnya belum ada di database).
    Data dianggap valid jika nama atau email terisi; selain itu
    (mis. null atau {}) halaman kembali ke tampilan tanpa data.
    Jika response backend memakai nama field lain, sesuaikan di
@@ -58,9 +60,62 @@
         byId("profileName").textContent = name || "Pelanggan Sweetiis";
         byId("profileEmail").textContent = clean(data.email) || "Belum tersedia";
         byId("profilePhone").textContent = clean(data.no_telepon) || "Belum tersedia";
-        byId("profileAddress").textContent = address || "Alamat belum tersedia";
+        byId("profileGender").textContent = clean(data.jenis_kelamin) || "Belum tersedia";
+        byId("profileAddress").textContent = address || "Belum ada alamat tersimpan.";
         byId("profileAddressTag").hidden = !address;
+        showAddressControls(address);
     }
+
+    /* ---------------- Tambah / ubah alamat ---------------- */
+
+    var form = byId("addressForm");
+
+    // Tombol tampil hanya untuk akun Customer yang terdaftar dan login
+    function showAddressControls(address) {
+        var canEdit = !!(global.SweetiisAccount && global.SweetiisAccount.current());
+        if (!canEdit) closeAddressForm();
+        var editing = !form.hidden;
+        byId("addressEditBtn").hidden = !canEdit || !address || editing;
+        byId("addressAddBtn").hidden = !canEdit || !!address || editing;
+        byId("profileAddress").hidden = editing;
+    }
+
+    function openAddressForm() {
+        var profile = global.SweetiisAccount.current();
+        if (!profile) { showSession(); return; }
+        form.hidden = false;
+        byId("addressInput").value = profile.alamat || "";
+        byId("addressError").textContent = "";
+        byId("addressInput").removeAttribute("aria-invalid");
+        showAddressControls(profile.alamat);
+        byId("addressInput").focus();
+    }
+
+    function closeAddressForm() {
+        form.hidden = true;
+    }
+
+    byId("addressEditBtn").addEventListener("click", openAddressForm);
+    byId("addressAddBtn").addEventListener("click", openAddressForm);
+
+    byId("addressCancelBtn").addEventListener("click", function () {
+        closeAddressForm();
+        showSession();
+    });
+
+    form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var result = global.SweetiisAccount.updateAddress(byId("addressInput").value);
+        if (!result.ok) {
+            byId("addressError").textContent = result.error;
+            byId("addressInput").setAttribute("aria-invalid", "true");
+            byId("addressInput").focus();
+            return;
+        }
+        closeAddressForm();
+        setCustomer(result.profile);
+        if (global.SweetiisToast) global.SweetiisToast.show("Alamat tersimpan", "Alamat dipakai untuk checkout berikutnya.");
+    });
 
     // Toast (toast.js); alert hanya cadangan jika script tidak termuat
     function notify(title, message) {
@@ -88,8 +143,16 @@
         }
     });
 
+    // Akun yang sedang login; tanpa akun terdaftar hanya email sesi
+    var shownEmail = null;
+
     function showSession() {
-        setCustomer({ email: global.SweetiisCustomer.currentEmail() });
+        var email = global.SweetiisCustomer.currentEmail();
+        // Akun berganti: tutup formulir agar isian akun lain tidak terbawa
+        if (email !== shownEmail) closeAddressForm();
+        shownEmail = email;
+        var profile = global.SweetiisAccount ? global.SweetiisAccount.current() : null;
+        setCustomer(profile || { email: email });
     }
 
     showSession();
@@ -98,4 +161,7 @@
     global.addEventListener("pageshow", function (event) {
         if (event.persisted) showSession();
     });
+
+    // Login, logout, atau perubahan profil di tab lain
+    global.addEventListener("storage", showSession);
 })(window);

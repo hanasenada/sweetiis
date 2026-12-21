@@ -96,27 +96,6 @@
     font-weight:700;
 }
 
-.profile-avatar-edit{
-    position:absolute;
-    left:109px;
-    top:113px;
-
-    width:24px;
-    height:24px;
-
-    border:0;
-    border-radius:50%;
-    background:none;
-    cursor:pointer;
-}
-
-/* Area sentuh lebih besar dari ikon 24px */
-.profile-avatar-edit::after{
-    content:"";
-    position:absolute;
-    inset:-10px;
-}
-
 .profile-header h1{
     margin-top:11px;
 
@@ -293,6 +272,78 @@
     overflow-wrap:anywhere;
 }
 
+/* ---------- Tambah / ubah alamat ---------- */
+.profile-address-add{
+    margin-top:12px;
+    padding:8px 16px;
+    border:1px dashed var(--maroon);
+    border-radius:999px;
+    background:#ffffff;
+    color:var(--maroon);
+    font-size:15px;
+    font-weight:700;
+    cursor:pointer;
+}
+.profile-address-add:hover{
+    background:rgba(122,29,39,.05);
+}
+.profile-address-form{
+    display:flex;
+    flex-direction:column;
+    margin-top:12px;
+}
+.profile-address-form label{
+    margin-bottom:6px;
+    font-size:14px;
+    font-weight:700;
+}
+.profile-address-form textarea{
+    width:100%;
+    min-height:96px;
+    padding:12px;
+    border:1px solid var(--card-border);
+    border-radius:8px;
+    color:var(--text);
+    font-size:16px;
+    line-height:24px;
+    resize:vertical;
+}
+.profile-address-form textarea:focus{
+    border-color:var(--maroon);
+    outline:2px solid rgba(122,29,39,.2);
+}
+.profile-address-form textarea[aria-invalid="true"]{
+    border-color:#BA1A1A;
+}
+.profile-address-error:not(:empty){
+    margin-top:6px;
+    color:#BA1A1A;
+    font-size:14px;
+}
+.profile-address-actions{
+    display:flex;
+    justify-content:flex-end;
+    gap:10px;
+    margin-top:12px;
+}
+.profile-btn,
+.profile-btn-outline{
+    min-height:40px;
+    padding:8px 20px;
+    border:1px solid var(--maroon);
+    border-radius:999px;
+    font-size:15px;
+    font-weight:700;
+    cursor:pointer;
+}
+.profile-btn{
+    background:var(--maroon);
+    color:#ffffff;
+}
+.profile-btn-outline{
+    background:#ffffff;
+    color:var(--maroon);
+}
 /* ---------- Pengaturan akun ---------- */
 
 .profile-menu{

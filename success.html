@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Pembayaran Berhasil - Sweetiis</title>
+    <title>Bukti Pembayaran Terkirim - Sweetiis</title>
 
     <link rel="stylesheet" href="style.css">
 
@@ -91,13 +91,14 @@
     </div>
 
     <h1 class="success-title">
-        Pembayaran Berhasil!
+        Bukti Pembayaran Terkirim!
     </h1>
 
     <p class="success-desc">
 
         Terima kasih telah mendukung produk UMKM lokal.
-        Pesanan Anda sedang diproses oleh penjual.
+        Bukti pembayaran Anda sedang menunggu verifikasi Admin.
+        Pesanan diproses setelah pembayaran terverifikasi.
 
     </p>
 
@@ -107,9 +108,7 @@
 
         <span>ID Pesanan</span>
 
-        <strong id="orderId">
-            #UMKM-882910
-        </strong>
+        <strong id="orderId">-</strong>
 
     </div>
 
@@ -119,9 +118,7 @@
 
         <span>Metode Pembayaran</span>
 
-        <strong id="paymentMethodText">
-            QRIS
-        </strong>
+        <strong id="paymentMethodText">-</strong>
 
     </div>
 
@@ -130,18 +127,16 @@
         <span>Total Pembayaran</span>
 
         <strong class="price"
-                id="successTotal">
-            Rp160.000
-        </strong>
+                id="successTotal">-</strong>
 
     </div>
 
     <div class="detail-row">
 
-        <span>Status Produk</span>
+        <span>Status Pembayaran</span>
 
-        <span class="status-badge">
-            Sedang Diproses
+        <span class="status-badge" id="orderStatusText">
+            Menunggu Verifikasi
         </span>
 
     </div>
@@ -150,15 +145,16 @@
 
     <div class="success-buttons">
 
-        <a href="index.html">
-            <button class="home-btn">
-                Kembali ke Beranda
-            </button>
+        <!-- href diisi dengan ID pesanan yang baru dibayar (lihat script di bawah) -->
+        <a class="status-btn" id="orderStatusLink" href="order-status.html">
+            Lihat Status Pesanan
+        </a>
+
+        <a class="home-btn" href="index.html">
+            Kembali ke Beranda
         </a>
 
     </div>
-
-</section>
 
 </section>
 
@@ -249,30 +245,59 @@
 
 </footer>
 
+<script src="products-data.js"></script>
+<script src="sweetiis-store.js?v=3"></script>
+<script src="customer-session.js"></script>
 <script>
 
-document.getElementById(
-    "paymentMethodText"
-).innerText =
-localStorage.getItem(
-    "paymentMethod"
-);
+// Data pesanan yang baru dibayar. cart.html menyimpan ID-nya di
+// localStorage "orderId" setelah bukti pembayaran berhasil dikirim;
+// metode, total, dan status dibaca dari pesanan itu sendiri.
+(function(){
 
-document.getElementById(
-    "successTotal"
-).innerText =
-localStorage.getItem(
-    "paymentTotal"
-);
+    function text(id, value){
+        if(value) document.getElementById(id).textContent = value;
+    }
 
-document.getElementById(
-    "orderId"
-).innerText =
-localStorage.getItem(
-    "orderId"
-);
+    let orderId = localStorage.getItem("orderId") || "";
+
+    // Hanya pesanan milik Customer yang sedang login yang ditampilkan
+    // (orderId bisa sisa dari akun lain di browser yang sama)
+    let order = orderId && window.SweetiisStore && window.SweetiisCustomer
+        ? SweetiisStore.getOrderOf(orderId, SweetiisCustomer.currentEmail())
+        : null;
+
+    if(!order) orderId = "";
+
+    text("orderId", orderId);
+
+    if(!order){
+
+        // Tidak ada pesanan untuk ditampilkan: jangan tampilkan status contoh
+        document.getElementById("orderStatusText").textContent = "-";
+
+    }else{
+
+        text("paymentMethodText", order.payment.method);
+        text("successTotal", "Rp " + order.total.toLocaleString("id-ID"));
+        // Status pembayaran selama menunggu Admin; setelahnya status pesanan
+        text(
+            "orderStatusText",
+            order.status === "Waiting Payment"
+                ? SweetiisStore.PAYMENT_STATUS[order.payment.status] || order.payment.status
+                : SweetiisStore.ORDER_STATUS[order.status] || order.status
+        );
+    }
+
+    // Buka langsung pesanan ini; tanpa ID, buka daftar pesanan
+    document.getElementById("orderStatusLink").href = orderId
+        ? "order-status.html?id=" + encodeURIComponent(orderId)
+        : "order-status.html";
+
+})();
 
 </script>
+<script src="cart-badge.js"></script>
 
 </body>
 </html>

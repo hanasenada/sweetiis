@@ -33,19 +33,53 @@
 
             <input type="text"
                    id="fullname"
-                   placeholder="Full Name">
-
-            <input type="text"
-                   id="phone"
-                   placeholder="Phone Number">
+                   placeholder="Full Name"
+                   aria-label="Nama lengkap"
+                   autocomplete="name"
+                   maxlength="100"
+                   pattern="[^0-9]+"
+                   required>
 
             <input type="email"
                    id="email"
-                   placeholder="Email">
+                   placeholder="Email"
+                   aria-label="Email"
+                   autocomplete="email"
+                   maxlength="150"
+                   required>
+
+            <input type="tel"
+                   id="phone"
+                   inputmode="numeric"
+                   placeholder="Phone Number (contoh: 081234567890)"
+                   aria-label="Nomor HP"
+                   autocomplete="tel"
+                   maxlength="15"
+                   pattern="[0-9]{8,15}"
+                   required>
+
+            <select id="gender" aria-label="Jenis kelamin" required>
+                <option value="" selected disabled>Gender / Jenis Kelamin</option>
+                <option value="Laki-laki">Laki-laki</option>
+                <option value="Perempuan">Perempuan</option>
+            </select>
 
             <input type="password"
                    id="password"
-                   placeholder="Password">
+                   placeholder="Password (minimal 8 karakter)"
+                   aria-label="Password"
+                   autocomplete="new-password"
+                   minlength="8"
+                   required>
+
+            <input type="password"
+                   id="confirmPassword"
+                   placeholder="Confirm Password"
+                   aria-label="Konfirmasi password"
+                   autocomplete="new-password"
+                   required>
+
+            <p class="register-error" id="registerError" role="alert"></p>
 
             <button type="submit"
                     class="register-btn">
@@ -86,7 +120,11 @@
 
 </section>
 
+<!-- sha256 untuk hash password (admin-auth.js) & toast -->
+<script src="admin-auth.js?v=3"></script>
+<script src="toast.js?v=3"></script>
 <script src="customer-session.js"></script>
+<script src="customer-account.js"></script>
 
 <script>
 
@@ -96,37 +134,95 @@ const SIGNIN_URL =
 
 document.querySelector(".login-text a").href = SIGNIN_URL;
 
+// Field formulir untuk setiap data akun (customer-account.js)
+const REGISTER_FIELDS = {
+    nama: "fullname",
+    email: "email",
+    no_telepon: "phone",
+    jenis_kelamin: "gender",
+    password: "password",
+    confirm: "confirmPassword"
+};
+
+function fieldValue(name){
+
+    return document.getElementById(REGISTER_FIELDS[name]).value;
+}
+
+function showRegisterError(message, field){
+
+    Object.keys(REGISTER_FIELDS).forEach(name=>{
+
+        document.getElementById(REGISTER_FIELDS[name])
+            .setAttribute("aria-invalid", name === field ? "true" : "false");
+    });
+
+    document.getElementById("registerError").textContent = message;
+
+    if(field){ document.getElementById(REGISTER_FIELDS[field]).focus(); }
+}
+
+// Nomor HP: selain angka ditolak saat diketik / ditempel
+document.getElementById("phone").addEventListener("input", function(){
+
+    let digits = this.value.replace(/\D/g, "");
+
+    if(digits !== this.value){
+
+        this.value = digits;
+
+        showRegisterError("Nomor HP hanya boleh berisi angka.", "no_telepon");
+    }
+});
+
+// Nama: peringatan langsung jika ada angka
+document.getElementById("fullname").addEventListener("input", function(){
+
+    if(/\d/.test(this.value)){
+
+        showRegisterError("Nama tidak boleh mengandung angka.", "nama");
+    }
+});
+
 function register(){
 
-    let fullname =
-        document.getElementById("fullname").value;
-
-    let phone =
-        document.getElementById("phone").value;
-
-    let email =
-        document.getElementById("email").value;
-
-    let password =
-        document.getElementById("password").value;
-
-    if(
-        fullname === "" ||
-        phone === "" ||
-        email === "" ||
-        password === ""
-    ){
-
-        alert(
-            "Please complete all fields!"
+    let empty =
+        Object.keys(REGISTER_FIELDS).find(name =>
+            fieldValue(name).trim() === ""
         );
+
+    if(empty){
+
+        showRegisterError("Please complete all fields!", empty);
 
         return;
     }
 
-    alert(
-        "Registration Successful!"
-    );
+    let result = SweetiisAccount.register({
+        nama: fieldValue("nama"),
+        email: fieldValue("email"),
+        no_telepon: fieldValue("no_telepon"),
+        jenis_kelamin: fieldValue("jenis_kelamin"),
+        password: fieldValue("password"),
+        confirm: fieldValue("confirm")
+    });
+
+    if(!result.ok){
+
+        showRegisterError(result.error, result.field);
+
+        return;
+    }
+
+    showRegisterError("", null);
+
+    if(window.SweetiisToast){
+
+        SweetiisToast.queue(
+            "Registration Successful!",
+            "Akun berhasil dibuat. Silakan login."
+        );
+    }
 
     window.location.href =
     SIGNIN_URL;

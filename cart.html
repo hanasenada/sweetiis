@@ -7,6 +7,7 @@
     <title>Cart - Sweetiis</title>
 
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="customer-orders.css?v=4">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
 
@@ -20,9 +21,14 @@
 <script src="products-data.js"></script>
 <script src="price-sync.js"></script>
 <!-- Stok & penyimpanan pesanan (data untuk Admin) -->
-<script src="sweetiis-store.js?v=2"></script>
+<script src="sweetiis-store.js?v=3"></script>
 <script src="customer-session.js"></script>
-<script src="checkout-order.js?v=4"></script>
+<script src="customer-account.js"></script>
+<!-- Bukti pembayaran: foto di IndexedDB terpisah dari bukti penerimaan -->
+<script src="receipt-store.js?v=3"></script>
+<script src="payment-proof-store.js"></script>
+<script src="photo-picker.js"></script>
+<script src="checkout-order.js?v=7"></script>
 </head>
 <body>
 
@@ -75,32 +81,50 @@
 
         <h2>Shipping Information</h2>
 
+        <!-- Tampil jika data profil belum lengkap (fillFromProfile) -->
+        <p class="profile-fill-note" id="profileFillNote" role="status" hidden></p>
+
         <div class="shipping-form">
 
             <div class="input-row">
 
                 <div class="input-group">
-                    <label>Full Name</label>
+                    <label for="fullName">Full Name</label>
                     <input type="text"
                         id="fullName"
-                        placeholder="Enter your name">
+                        placeholder="Enter your name"
+                        autocomplete="name"
+                        maxlength="100"
+                        pattern="[^0-9]+"
+                        aria-describedby="fullNameError">
+                    <small class="field-error" id="fullNameError" role="alert"></small>
                 </div>
 
                 <div class="input-group">
-                    <label>Phone Number</label>
-                    <input type="text"
+                    <label for="phoneNumber">Phone Number</label>
+                    <input type="tel"
                         id="phoneNumber"
-                        placeholder="+62 812...">
+                        inputmode="numeric"
+                        placeholder="081234567890"
+                        autocomplete="tel"
+                        maxlength="15"
+                        pattern="[0-9]{8,15}"
+                        aria-describedby="phoneNumberError">
+                    <small class="field-error" id="phoneNumberError" role="alert"></small>
                 </div>
 
             </div>
 
             <div class="input-group address-group">
 
-                <label>Shipping Address</label>
+                <label for="address">Shipping Address</label>
 
                 <textarea id="address"
-                placeholder="Jln. Letjend S Parman III No.12b"></textarea>
+                autocomplete="street-address"
+                maxlength="300"
+                aria-describedby="addressError"
+                placeholder="contoh: Jln.Letjend  S parman III NO 12b"></textarea>
+                <small class="field-error" id="addressError" role="alert"></small>
 
             </div>
 
@@ -171,18 +195,12 @@
 
         <img src="images/qris-payment.png"
              class="qris-img"
-             alt="QRIS Payment">
+             alt="Kode QRIS contoh Sweetiis">
 
         <div class="demo-note">
-            <strong>Simulasi pembayaran</strong>
-            <p>Kode QRIS di atas hanya contoh. Pada pembayaran sungguhan, kode dipindai lewat aplikasi bank atau e-wallet.</p>
-            <p>Jangan mengirim uang. Tekan tombol di bawah untuk menyimulasikan pembayaran.</p>
+            <strong>Mode demo</strong>
+            <p>Kode QRIS ini hanya contoh untuk demonstrasi, bukan QRIS resmi Sweetiis. Jangan memindai atau membayar dengan kode ini.</p>
         </div>
-
-        <button type="button" class="confirm-payment-btn"
-            onclick="completePayment()">
-            Simulasikan Pembayaran Berhasil
-        </button>
 
     </div>
 
@@ -224,19 +242,50 @@
         </div>
 
         <div class="demo-note">
-            <strong>Simulasi pembayaran</strong>
-            <p>Nomor di atas hanya contoh. Pada pembayaran sungguhan, total ditransfer ke nomor Virtual Account.</p>
-            <p>Jangan mengirim uang. Tekan tombol di bawah untuk menyimulasikan pembayaran.</p>
+            <strong>Mode demo</strong>
+            <p>Nomor Virtual Account ini hanya contoh untuk demonstrasi, bukan rekening resmi Sweetiis. Jangan mengirim uang ke nomor ini.</p>
         </div>
-
-        <button type="button" class="confirm-payment-btn"
-            onclick="completePayment()">
-            Simulasikan Pembayaran Berhasil
-        </button>
 
         </div>
 
     </div>
+
+    <!-- Bukti pembayaran: tampil setelah metode dipilih (showQRIS) -->
+    <form class="co-scope pay-upload" id="paymentUpload" novalidate hidden>
+
+        <h4 class="pay-upload-title">Upload Bukti Pembayaran</h4>
+
+        <p class="pay-upload-text">
+            Setelah membayar, unggah foto atau screenshot bukti pembayaran.
+            Admin akan memeriksanya sebelum pesanan diproses.
+        </p>
+
+        <div class="co-drop" id="photoDrop">
+            <div id="photoEmpty">
+                <span class="co-camera">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/></svg>
+                </span>
+                <p class="co-drop-title">Foto bukti pembayaran</p>
+            </div>
+
+            <figure id="photoPreview" hidden>
+                <img id="photoImage" alt="Pratinjau foto bukti pembayaran">
+                <figcaption id="photoInfo"></figcaption>
+            </figure>
+
+            <button type="button" class="co-btn is-outline" id="photoButton" aria-describedby="photoHelp photoError">Pilih Foto</button>
+            <input type="file" id="photoInput" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" aria-label="Foto bukti pembayaran" hidden>
+            <p class="co-help" id="photoHelp">JPG, JPEG, PNG, atau WebP. Maksimal 5 MB.</p>
+        </div>
+
+        <p class="co-error" id="photoError" role="alert"></p>
+
+        <!-- Aktif setelah foto bukti dipilih -->
+        <button type="submit" class="confirm-payment-btn" id="sendPaymentBtn" disabled>
+            Kirim Bukti Pembayaran
+        </button>
+
+    </form>
 
 </div>
 
@@ -351,6 +400,66 @@ function protectShipping(){
     SweetiisCustomer.clearCheckout();
 }
 
+// Validasi nama, nomor HP, dan alamat (aturan di customer-account.js)
+const FIELD_RULES = {
+    fullName: SweetiisAccount.validateName,
+    phoneNumber: SweetiisAccount.validatePhone,
+    address: SweetiisAccount.validateAddress
+};
+
+function showFieldError(id, message){
+
+    document.getElementById(id)
+        .setAttribute("aria-invalid", message ? "true" : "false");
+
+    document.getElementById(id + "Error").textContent = message;
+}
+
+function shippingValid(){
+
+    let firstInvalid = null;
+
+    Object.keys(FIELD_RULES).forEach(id=>{
+
+        let message =
+            FIELD_RULES[id](document.getElementById(id).value);
+
+        showFieldError(id, message);
+
+        if(message && !firstInvalid){
+            firstInvalid = document.getElementById(id);
+        }
+    });
+
+    if(firstInvalid){ firstInvalid.focus(); }
+
+    return !firstInvalid;
+}
+
+// Nama: peringatan langsung jika ada angka
+document.getElementById("fullName").addEventListener("input", function(){
+
+    showFieldError(
+        "fullName",
+        /\d/.test(this.value) ? SweetiisAccount.validateName(this.value) : ""
+    );
+});
+
+// Nomor HP: selain angka ditolak saat diketik / ditempel
+document.getElementById("phoneNumber").addEventListener("input", function(){
+
+    let digits = this.value.replace(/\D/g, "");
+
+    let rejected = digits !== this.value;
+
+    if(rejected){ this.value = digits; }
+
+    showFieldError(
+        "phoneNumber",
+        rejected ? "Nomor HP hanya boleh berisi angka." : ""
+    );
+});
+
 function shippingComplete(){
 
     protectShipping();
@@ -365,9 +474,11 @@ function shippingComplete(){
         alert(
             "Please complete shipping information first!"
         );
+
+        return false;
     }
 
-    return complete;
+    return shippingValid();
 }
 
 // Checkout hanya untuk Customer yang sudah login. Jika belum, isian
@@ -436,6 +547,75 @@ function customerReady(){
 
 })();
 
+// Shipping Information otomatis dari profil Customer yang login
+// (customer-account.js, data yang sama dengan profile.html).
+// Kolom yang sudah terisi (mis. dipulihkan setelah login) tidak ditimpa
+// dan tetap dapat diedit untuk penerima lain. Pesanan menyimpan salinan
+// nama, No. HP, dan alamat, jadi pesanan lama tidak ikut berubah.
+const PROFILE_SOURCE = [
+    ["fullName", "nama", "nama"],
+    ["phoneNumber", "no_telepon", "nomor HP"],
+    ["address", "alamat", "alamat"]
+];
+
+function fillFromProfile(){
+
+    let note = document.getElementById("profileFillNote");
+
+    note.hidden = true;
+
+    // Isian milik akun lain (berganti akun / logout) dikosongkan dulu
+    protectShipping();
+
+    if(!SweetiisCustomer.isLoggedIn()){ return; }
+
+    let profile = SweetiisAccount.current();
+
+    let missing = [];
+
+    PROFILE_SOURCE.forEach(([id, key, label])=>{
+
+        let field = document.getElementById(id);
+
+        let value = profile ? String(profile[key] || "").trim() : "";
+
+        if(!value){ missing.push(label); return; }
+
+        if(field.value.trim() === ""){ field.value = value; }
+    });
+
+    SweetiisCustomer.claimCheckout();
+
+    if(!missing.length){ return; }
+
+    note.textContent = profile
+        ? "Profil Anda belum memiliki " + missing.join(" dan ") + ". "
+        : "Data profil akun ini tidak ditemukan. ";
+
+    let link = document.createElement("a");
+
+    link.href = "profile.html";
+
+    link.textContent = profile ? "Lengkapi profil" : "Buka profil";
+
+    note.append(link, " agar data pengiriman terisi otomatis, atau isi kolom di bawah.");
+
+    note.hidden = false;
+}
+
+fillFromProfile();
+
+// Akun berganti / logout di tab lain, atau halaman dibuka lagi lewat Back
+window.addEventListener("storage", function(e){
+
+    if(e.key === null || e.key === "sweetiisCustomerSession"){ fillFromProfile(); }
+});
+
+window.addEventListener("pageshow", function(e){
+
+    if(e.persisted){ fillFromProfile(); }
+});
+
 function showQRIS(){
 
     if(!customerReady() || !shippingComplete()){ return; }
@@ -478,6 +658,9 @@ if(bank.checked){
     bankBox.style.display = "block";
     paymentBtn.style.display = "none";
 }
+
+    // Area upload bukti pembayaran (sama untuk kedua metode)
+    document.getElementById("paymentUpload").hidden = false;
 }
 
 function copyVA(){
@@ -656,50 +839,72 @@ function addToCart(name,price,image){
     else{ alert(name + " berhasil ditambahkan ke cart!"); }
 }
 
-// Pembayaran simulasi untuk demonstrasi (checkout-order.js)
+// Kirim bukti pembayaran (checkout-order.js). Pesanan dibuat dengan
+// pembayaran Pending; Admin yang memverifikasi dan stok baru berkurang saat itu.
 let paymentProcessing = false;
+
+let proofPicker = SweetiisPhotoPicker.create(
+    SweetiisPaymentProofs,
+    function(){ setPaymentProcessing(false); }
+);
 
 function setPaymentProcessing(active){
 
     paymentProcessing = active;
 
-    document.querySelectorAll(".confirm-payment-btn").forEach(button=>{
+    proofPicker.setBusy(active);
 
-        button.disabled = active;
+    let button = document.getElementById("sendPaymentBtn");
 
-        button.textContent = active
-            ? "Memproses pembayaran..."
-            : "Simulasikan Pembayaran Berhasil";
-    });
+    // Tidak dapat ditekan sebelum ada foto bukti
+    button.disabled = active || !proofPicker.photo();
+
+    button.textContent = active
+        ? "Mengirim bukti..."
+        : "Kirim Bukti Pembayaran";
 }
 
-function completePayment(){
+document.getElementById("paymentUpload").addEventListener("submit", function(e){
+
+    e.preventDefault();
+
+    sendPaymentProof();
+});
+
+function sendPaymentProof(){
 
     if(paymentProcessing || !customerReady() || !shippingComplete()){ return; }
 
     let paymentMethod =
-        document.getElementById("qris").checked
-        ? "QRIS"
-        : "Transfer Bank";
+        document.getElementById("qris").checked ? "QRIS" :
+        document.getElementById("bank").checked ? "Transfer Bank" : "";
+
+    if(!paymentMethod){
+
+        proofPicker.showError("Pilih metode pembayaran terlebih dahulu.");
+
+        return;
+    }
+
+    if(!proofPicker.photo()){
+
+        proofPicker.showError("Unggah foto bukti pembayaran terlebih dahulu.");
+
+        document.getElementById("photoButton").focus();
+
+        return;
+    }
+
+    proofPicker.showError("");
 
     setPaymentProcessing(true);
 
-    setTimeout(function(){
-
-        // Akun bisa berganti di tab lain selama menunggu
-        if(!customerReady() || !shippingComplete()){
-
-            setPaymentProcessing(false);
-
-            return;
-        }
-
-        let result =
-            SweetiisCheckout.simulatePayment(paymentMethod);
+    SweetiisCheckout.submitOrder(paymentMethod, proofPicker.photo()).then(function(result){
 
         if(!result.ok){
 
-            alert("Pembayaran tidak dapat diproses.\n" + result.error);
+            // Keranjang tetap utuh; Customer dapat memperbaiki lalu mengirim lagi
+            proofPicker.showError(result.error);
 
             setPaymentProcessing(false);
 
@@ -719,8 +924,7 @@ function completePayment(){
 
         window.location.href =
             "success.html";
-
-    }, 800);
+    });
 }
 
 // Instruksi mengikuti metode yang dipilih setelah panel terbuka
@@ -748,6 +952,7 @@ window.addEventListener("pageshow", function(event){
 });
 
 </script>
+<script src="cart-badge.js"></script>
 
 </body>
 </html>

@@ -1,15 +1,18 @@
 /* =========================================================
    SWEETIIS - STATUS PESANAN & BUKTI PENERIMAAN (CUSTOMER)
 
-   Satu script untuk tiga halaman (lihat data-orders-page):
+   Satu script untuk empat halaman (lihat data-orders-page):
      order-status.html          daftar pesanan Customer
      order-status.html?id=...   satu pesanan: status, ringkasan, bukti
+     payment-proof.html?id=     kirim ulang bukti pembayaran (setelah ditolak)
      confirm-receipt.html?id=   kirim foto bukti penerimaan
      receipt-sent.html?id=      hasil pengiriman, mengikuti status bukti
 
    Customer wajib login dan hanya melihat pesanan dengan email yang
    sama dengan sesinya. Aturan pengiriman bukti ada di
-   sweetiis-store.js, fotonya di receipt-store.js.
+   sweetiis-store.js. Foto bukti pembayaran disimpan lewat
+   payment-proof-store.js, foto bukti penerimaan lewat receipt-store.js
+   (dua penyimpanan terpisah); pilih foto + pratinjau di photo-picker.js.
 
    PENTING: pemeriksaan ini berjalan di browser (demo). Di produksi,
    server wajib memeriksa pemilik pesanan dan status pesanan.
@@ -27,6 +30,7 @@
 
     var ORDER_VARIANT = { "Waiting Payment": "warn", "Processing": "info", "Shipped": "maroon", "Completed": "ok", "Cancelled": "muted" };
     var RECEIPT_VARIANT = { "Pending": "warn", "Approved": "ok", "Rejected": "danger" };
+    var PAYMENT_VARIANT = { "Pending": "warn", "Verified": "ok", "Rejected": "danger" };
 
     function byId(id) { return document.getElementById(id); }
 
@@ -47,12 +51,6 @@
                ", " + d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
     }
 
-    function fileSize(bytes) {
-        return bytes < 1048576
-            ? Math.max(1, Math.round(bytes / 1024)) + " KB"
-            : (bytes / 1048576).toFixed(1).replace(".", ",") + " MB";
-    }
-
     function url(file, id) {
         return file + "?id=" + encodeURIComponent(id);
     }
@@ -67,6 +65,23 @@
 
     function receiptBadge(receipt, prefix) {
         return badge((prefix || "") + (Store.RECEIPT_STATUS[receipt.status] || receipt.status), RECEIPT_VARIANT[receipt.status]);
+    }
+
+    function paymentBadge(status, prefix) {
+        return badge((prefix || "") + (Store.PAYMENT_STATUS[status] || status), PAYMENT_VARIANT[status]);
+    }
+
+    // Pembayaran belum selesai: tampilkan status bukti pembayaran di samping status pesanan
+    function waitingPaymentBadge(order) {
+        return order.status === "Waiting Payment" && (Store.latestPayment(order) || order.payment.proof)
+            ? " " + paymentBadge(order.payment.status, "Pembayaran: ") : "";
+    }
+
+    // Tombol hanya ada jika bukti pembayaran baru boleh dikirim (bukti terakhir ditolak)
+    function payAgainButton(order, extraClass) {
+        if (!Store.checkPayment(order, Customer.currentEmail()).ok) return "";
+        return '<a class="co-btn' + (extraClass || "") + '" href="' + url("payment-proof.html", order.id) + '">' +
+               "Kirim Ulang Bukti Pembayaran</a>";
     }
 
     function row(label, value, className) {
@@ -101,7 +116,7 @@
 
     function listHtml() {
         var orders = Store.listOrdersOf(Customer.currentEmail());
-        var head = '<header class="co-head"><h1>Status Pesanan</h1></header>';
+        var head = '<header class="co-head is-center"><h1>Status Pesanan</h1></header>';
         if (!orders.length) {
             return head + '<section class="co-card co-message"><h2>Belum ada pesanan</h2>' +
                 "<p>Pesanan yang Anda buat dengan akun ini akan tampil di sini.</p>" +
@@ -112,10 +127,10 @@
             var receipt = Store.latestReceipt(o);
             return '<li class="co-card co-order"><div><h2>' + esc(o.id) + "</h2>" +
                 "<p>" + esc(dateTime(o.createdAt)) + " · " + count + " item · " + rupiah(o.total) + "</p>" +
-                orderBadge(o) +
+                orderBadge(o) + waitingPaymentBadge(o) +
                 (receipt && o.status === "Shipped" ? " " + receiptBadge(receipt, "Bukti: ") : "") +
-                '</div><div class="co-actions">' + confirmButton(o) +
-                '<a class="co-btn is-outline" href="' + url("order-status.html", o.id) + '">Lihat Pesanan</a></div></li>';
+                '</div><div class="co-actions">' + payAgainButton(o, " is-fit") + confirmButton(o, " is-fit") +
+                '<a class="co-btn is-outline is-fit" href="' + url("order-status.html", o.id) + '">Lihat Pesanan</a></div></li>';
         }).join("") + "</ul>";
     }
 
@@ -136,17 +151,56 @@
         }).join("") + "</ol>";
     }
 
+    // Keterangan jika bukti belum / tidak dapat dikirim. Aturannya tetap
+    // dari Store.checkReceipt(); teks ini hanya penjelasan untuk Customer.
+    function confirmNote(order) {
+        if (order.status === "Waiting Payment" || order.status === "Processing") {
+            return "Konfirmasi pesanan tersedia setelah pesanan dikirim.";
+        }
+        if (order.status === "Completed") return "Pesanan ini sudah selesai.";
+        if (order.status === "Cancelled") return "Pesanan ini dibatalkan, sehingga tidak perlu dikonfirmasi.";
+        return Store.checkReceipt(order, Customer.currentEmail()).error || "";
+    }
+
     function receiptHtml(order) {
         var receipts = Store.receiptsOf(order).slice().reverse();
         var button = confirmButton(order, " is-block");
-        if (!receipts.length && !button) return "";
         var body = receipts.length
             ? '<ul class="co-receipts">' + receipts.map(function (r) {
                 return "<li>" + receiptBadge(r) + "<p>Dikirim " + esc(dateTime(r.uploadedAt)) + "</p>" +
                        (r.status === "Rejected" && r.rejectReason ? "<p>Alasan: " + esc(r.rejectReason) + "</p>" : "") + "</li>";
             }).join("") + "</ul>"
             : "<p>Setelah pesanan sampai, kirim foto barang yang Anda terima.</p>";
-        return '<section class="co-card"><h2>Bukti Penerimaan</h2>' + body + button + "</section>";
+
+        if (!button) {
+            var waiting = order.status === "Waiting Payment" || order.status === "Processing";
+            // Belum dikirim: tombol terlihat tetapi tidak dapat dipakai
+            button = (waiting
+                ? '<button type="button" class="co-btn is-block" id="confirmArrivalBtn" disabled aria-describedby="confirmNote">' +
+                  "Konfirmasi Pesanan Tiba</button>"
+                : "") +
+                '<p class="co-hint" id="confirmNote">' + esc(confirmNote(order)) + "</p>";
+        }
+        return '<section class="co-card" id="bukti"><h2>Bukti Penerimaan</h2>' + body + button + "</section>";
+    }
+
+    // Riwayat bukti pembayaran (terpisah dari bukti penerimaan)
+    function paymentHtml(order) {
+        var payments = Store.paymentsOf(order).slice().reverse();
+        if (!payments.length) return "";
+        var button = payAgainButton(order, " is-block");
+        var note = "";
+        if (order.status === "Waiting Payment" && order.payment.status === "Pending") {
+            note = "Bukti pembayaran sedang menunggu verifikasi Admin. Pesanan diproses setelah pembayaran terverifikasi.";
+        } else if (button) {
+            note = "Bukti pembayaran terakhir ditolak. Silakan kirim bukti pembayaran yang baru.";
+        }
+        return '<section class="co-card" id="pembayaran"><h2>Bukti Pembayaran</h2>' +
+            '<ul class="co-receipts">' + payments.map(function (p) {
+                return "<li>" + paymentBadge(p.status) + "<p>" + esc(p.method) + " · dikirim " + esc(dateTime(p.submittedAt)) + "</p>" +
+                       (p.status === "Rejected" && p.rejectReason ? "<p>Alasan: " + esc(p.rejectReason) + "</p>" : "") + "</li>";
+            }).join("") + "</ul>" +
+            (note ? '<p class="co-hint">' + esc(note) + "</p>" : "") + button + "</section>";
     }
 
     function detailHtml(order) {
@@ -155,15 +209,24 @@
                    "<span>" + rupiah(i.subtotal) + "</span></li>";
         }).join("");
         return ALL_ORDERS_LINK +
-            '<header class="co-head"><h1>Status Pesanan</h1><p class="co-order-id">' + esc(order.id) + " " + orderBadge(order) + "</p></header>" +
-            stepsHtml(order) +
-            '<div class="co-columns"><section class="co-card" id="ringkasan"><h2>Ringkasan Pesanan</h2>' +
-                '<ul class="co-items">' + items + '</ul><dl class="co-rows">' +
-                    row("Pembayaran", esc(order.payment.method || "-")) +
-                    row("Penerima", esc(order.customer.name || "-")) +
-                    row("Alamat", esc(order.shipping.address || "-")) +
-                    row("Total", rupiah(order.total), "is-total") +
-                "</dl></section>" + receiptHtml(order) + "</div>";
+            '<header class="co-head is-center"><h1>Status Pesanan</h1><p class="co-order-id">' +
+                "<span>" + esc(order.id) + "</span> " + orderBadge(order) + waitingPaymentBadge(order) + "</p></header>" +
+            '<section class="co-card co-progress" aria-label="Perkembangan pesanan">' + stepsHtml(order) + "</section>" +
+            '<section class="co-card" id="ringkasan"><h2>Ringkasan Pesanan</h2>' +
+                '<ul class="co-items">' + items + "</ul>" +
+                '<div class="co-info-grid">' +
+                    '<div class="co-info"><h3>Informasi Pembayaran</h3><dl class="co-rows">' +
+                        row("Metode", esc(order.payment.method || "-")) +
+                        row("Status", esc(Store.PAYMENT_STATUS[order.payment.status] || order.payment.status || "-")) +
+                    "</dl></div>" +
+                    '<div class="co-info"><h3>Informasi Penerima</h3><dl class="co-rows">' +
+                        row("Nama", esc(order.customer.name || "-")) +
+                        row("No. HP", esc(order.customer.phone || "-")) +
+                    "</dl></div>" +
+                    '<div class="co-info is-wide"><h3>Alamat Pengiriman</h3><p>' + esc(order.shipping.address || "-") + "</p></div>" +
+                "</div>" +
+                '<dl class="co-rows">' + row("Total", rupiah(order.total), "is-total") + "</dl>" +
+            "</section>" + paymentHtml(order) + receiptHtml(order);
     }
 
     function notFoundHtml() {
@@ -227,74 +290,82 @@
             "</section>";
     }
 
-    /* ---------------- Kirim bukti penerimaan ---------------- */
+    /* ---------------- Kirim foto bukti ----------------
+       Satu alur kirim untuk dua jenis bukti. Aturan (Store), tempat
+       foto (IndexedDB), dan halaman tujuannya tetap terpisah. */
 
-    var photo = null;       // foto terpilih yang sudah lolos pemeriksaan
-    var previewUrl = "";
-    var reading = 0;        // hanya hasil pilihan terakhir yang dipakai
+    var UPLOAD = {
+        confirm: {
+            photos: function () { return global.SweetiisReceipts; },
+            label: "Kirim Bukti",
+            missing: "Pilih foto bukti penerimaan terlebih dahulu.",
+            check: function (order) { return Store.checkReceipt(order, Customer.currentEmail()); },
+            add: function (photo) { return Store.addReceipt(orderId, Customer.currentEmail(), photo); },
+            done: function () { location.replace(url("receipt-sent.html", orderId)); }
+        },
+        payment: {
+            photos: function () { return global.SweetiisPaymentProofs; },
+            label: "Kirim Bukti Pembayaran",
+            missing: "Unggah foto bukti pembayaran terlebih dahulu.",
+            check: function (order) { return Store.checkPayment(order, Customer.currentEmail()); },
+            add: function (photo) { return Store.submitPayment(orderId, Customer.currentEmail(), selectedMethod(), photo); },
+            done: function () {
+                if (global.SweetiisToast) {
+                    global.SweetiisToast.queue("Bukti pembayaran terkirim", "Bukti pembayaran sedang menunggu verifikasi Admin.");
+                }
+                location.replace(url("order-status.html", orderId) + "#pembayaran");
+            }
+        }
+    };
+
+    var picker = null;      // photo-picker.js
     var sending = false;
-
-    function showError(message) {
-        byId("photoError").textContent = message;
-    }
-
-    function choosePhoto(file) {
-        if (!file || sending) return;
-        var turn = ++reading;
-        showError("");
-        global.SweetiisReceipts.read(file).then(function (result) {
-            if (turn !== reading || sending) return;
-            photo = result;
-            if (previewUrl) URL.revokeObjectURL(previewUrl);
-            previewUrl = URL.createObjectURL(photo.blob);
-            byId("photoImage").src = previewUrl;
-            byId("photoInfo").textContent = photo.name + " (" + fileSize(photo.size) + ")";
-            byId("photoEmpty").hidden = true;
-            byId("photoPreview").hidden = false;
-            byId("photoButton").textContent = "Ganti Foto";
-        }, function (error) {
-            if (turn !== reading || sending) return;
-            showError(error.message + (photo ? " Foto sebelumnya tetap dipakai." : ""));
-        });
-    }
 
     function setSending(state) {
         sending = state;
-        byId("sendButton").disabled = byId("photoButton").disabled = state;
-        byId("sendButton").textContent = state ? "Mengirim..." : "Kirim Bukti";
+        picker.setBusy(state);
+        byId("sendButton").disabled = state || (page === "payment" && !picker.photo());
+        byId("sendButton").textContent = state ? "Mengirim..." : UPLOAD[page].label;
     }
 
     function sendPhoto() {
+        var upload = UPLOAD[page];
         if (sending || !requireLogin()) return;
+        if (page === "payment" && !selectedMethod()) {
+            picker.showError("Pilih metode pembayaran terlebih dahulu.");
+            return;
+        }
+        var photo = picker.photo();
         if (!photo) {
-            showError("Pilih foto bukti penerimaan terlebih dahulu.");
+            picker.showError(upload.missing);
             byId("photoButton").focus();
             return;
         }
-        if (!Store.checkReceipt(myOrder(), Customer.currentEmail()).ok) { renderConfirm(); return; }
+        if (!upload.check(myOrder()).ok) { render(); return; }
 
         setSending(true);
-        showError("");
+        picker.showError("");
 
-        global.SweetiisReceipts.save(photo).then(function (key) {
-            var result = Store.addReceipt(orderId, Customer.currentEmail(), {
-                key: key, name: photo.name, type: photo.type, size: photo.size
-            });
+        var photos = upload.photos();
+        photos.save(photo).then(function (key) {
+            var result = upload.add({ key: key, name: photo.name, type: photo.type, size: photo.size });
             if (result.ok) return result;
             // Data bukti gagal dicatat: jangan tinggalkan foto tanpa pesanan
-            return global.SweetiisReceipts.remove(key).then(null, function () { /* abaikan */ })
+            return photos.remove(key).then(null, function () { /* abaikan */ })
                 .then(function () { return result; });
         }, function () {
             return { ok: false, error: "Foto gagal disimpan di browser ini. Periksa ruang penyimpanan, lalu coba lagi." };
         }).then(function (result) {
             if (result.ok) {
-                location.replace(url("receipt-sent.html", orderId));
+                upload.done();
                 return;
             }
             setSending(false);
-            showError(result.error);
+            picker.showError(result.error);
         });
     }
+
+    /* ---------------- Konfirmasi pesanan tiba ---------------- */
 
     function renderConfirm() {
         if (sending) return;
@@ -315,46 +386,81 @@
             : "";
     }
 
-    function bindConfirm() {
-        var input = byId("photoInput"), drop = byId("photoDrop");
+    /* ---------------- Kirim ulang bukti pembayaran ---------------- */
 
-        byId("photoButton").addEventListener("click", function () { input.click(); });
-        input.addEventListener("change", function () {
-            choosePhoto(input.files[0]);
-            input.value = ""; // foto yang sama dapat dipilih lagi
-        });
+    function selectedMethod() {
+        var checked = document.querySelector('input[name="payMethod"]:checked');
+        return checked ? checked.value : "";
+    }
 
-        ["dragenter", "dragover"].forEach(function (type) {
-            drop.addEventListener(type, function (e) { e.preventDefault(); drop.classList.add("is-over"); });
-        });
-        drop.addEventListener("dragleave", function (e) {
-            if (!drop.contains(e.relatedTarget)) drop.classList.remove("is-over");
-        });
-        drop.addEventListener("drop", function (e) {
-            e.preventDefault();
-            drop.classList.remove("is-over");
-            choosePhoto(e.dataTransfer.files[0]);
-        });
+    // Info QRIS / rekening mengikuti metode yang dipilih
+    function showMethodInfo() {
+        var method = selectedMethod();
+        byId("payQrisInfo").hidden = method !== "QRIS";
+        byId("payBankInfo").hidden = method !== "Transfer Bank";
+    }
 
-        byId("confirmForm").addEventListener("submit", function (e) {
+    function renderPayment() {
+        if (sending) return;
+        var order = myOrder();
+        var allowed = Store.checkPayment(order, Customer.currentEmail());
+
+        byId("payOrderId").textContent = order ? order.id : "";
+        byId("backLink").href = order ? url("order-status.html", order.id) : "order-status.html";
+        byId("payForm").hidden = !allowed.ok;
+        byId("payBlocked").hidden = allowed.ok;
+        byId("payBlockedText").textContent = allowed.ok ? "" : allowed.error;
+        if (!allowed.ok) return;
+
+        byId("payTotal").textContent = rupiah(order.total);
+        var last = Store.latestPayment(order) || order.payment;
+        var rejected = last && last.status === "Rejected";
+        byId("payRejected").hidden = !rejected;
+        byId("payRejected").textContent = rejected
+            ? "Bukti pembayaran sebelumnya ditolak Admin." + (last.rejectReason ? " Alasan: " + last.rejectReason : "")
+            : "";
+
+        // Metode terakhir terpilih lebih dulu; pilihan Customer tidak ditimpa
+        if (!selectedMethod() && last) {
+            var radio = document.querySelector('input[name="payMethod"][value="' + last.method + '"]');
+            if (radio) radio.checked = true;
+        }
+        showMethodInfo();
+    }
+
+    function bindUpload() {
+        picker = global.SweetiisPhotoPicker.create(UPLOAD[page].photos(), function () {
+            if (!sending) setSending(false);
+        });
+        byId(page === "payment" ? "payForm" : "confirmForm").addEventListener("submit", function (e) {
             e.preventDefault();
             sendPhoto();
         });
+        if (page === "payment") {
+            document.querySelectorAll('input[name="payMethod"]').forEach(function (radio) {
+                radio.addEventListener("change", function () {
+                    picker.showError("");
+                    showMethodInfo();
+                });
+            });
+            setSending(false); // tombol kirim aktif setelah foto dipilih
+        }
     }
 
     /* ---------------- Mulai ---------------- */
 
-    var render = { status: renderStatus, confirm: renderConfirm, sent: renderSent }[page];
+    var render = { status: renderStatus, confirm: renderConfirm, payment: renderPayment, sent: renderSent }[page];
 
     function refresh() {
         if (requireLogin()) render();
     }
 
-    if (page === "confirm") bindConfirm();
+    if (UPLOAD[page]) bindUpload();
     refresh();
 
-    // Tautan #ringkasan: isinya baru ada setelah dirender
-    if (location.hash === "#ringkasan" && byId("ringkasan")) byId("ringkasan").scrollIntoView();
+    // Tautan #ringkasan / #pembayaran: isinya baru ada setelah dirender
+    var target = location.hash && byId(location.hash.slice(1));
+    if (target) target.scrollIntoView();
 
     // Perubahan dari tab lain (verifikasi Admin, logout) langsung terlihat
     global.addEventListener("storage", refresh);

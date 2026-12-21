@@ -96,6 +96,7 @@
 <script src="admin-auth.js?v=3"></script>
 <script src="toast.js?v=3"></script>
 <script src="customer-session.js"></script>
+<script src="customer-account.js"></script>
 
 <script>
 
@@ -239,8 +240,24 @@ function login(){
         return;
     }
 
-    // ---- Login Customer (sesi demo, lihat customer-session.js) ----
-    if(!SweetiisCustomer.login(email)){
+    // ---- Login Customer (akun demo, lihat customer-account.js) ----
+    let account =
+        SweetiisAccount.verify(email, password);
+
+    if(!account){
+
+        notify(
+            "Login gagal",
+            "Email atau password salah. Belum punya akun? Daftar terlebih dahulu.",
+            "error"
+        );
+
+        document.getElementById("password").value = "";
+
+        return;
+    }
+
+    if(!SweetiisCustomer.login(account.email)){
 
         notify(
             "Login tidak dapat diproses",
