@@ -1,7 +1,8 @@
 /* =========================================================
    SWEETIIS ADMIN - DETAIL PESANAN
    order-detail.html?id=<ID pesanan>
-   Verifikasi / tolak pembayaran, ubah status, riwayat status.
+   Verifikasi / tolak pembayaran dan bukti penerimaan, ubah status,
+   riwayat status.
    Logika stok & status ada di sweetiis-store.js.
 ========================================================= */
 
@@ -67,7 +68,7 @@
         var proof = p.proof
             ? '<img src="' + esc(p.proof) + '" class="ad-proof-thumb" id="proofThumb" alt="Bukti pembayaran" title="Klik untuk memperbesar">' +
               '<button type="button" class="pr-btn-outline ad-btn-sm ad-btn-block" id="viewProofBtn" style="margin-top:10px">Lihat Bukti</button>'
-            : '<p class="ad-help">' + (p.proofName ? esc(p.proofName) : "Customer tidak mengunggah bukti pembayaran.") + "</p>";
+            : '<p class="ad-help">' + (p.proofName ? esc(p.proofName) : "Tidak ada bukti pembayaran yang diunggah.") + "</p>";
 
         var info = "";
         if (p.status === "Verified") {
@@ -114,10 +115,42 @@
             "</dl>");
     }
 
+    // Semua bukti penerimaan, terbaru di atas. Foto dimuat loadReceiptPhotos().
+    function receiptCard() {
+        var receipts = Store.receiptsOf(order).slice().reverse();
+        if (!receipts.length) {
+            return order.status === "Shipped"
+                ? card("Bukti Penerimaan", '<p class="ad-help">Customer belum mengirim foto bukti penerimaan.</p>') : "";
+        }
+        return card("Bukti Penerimaan", receipts.map(function (r) {
+            return '<div class="ad-receipt">' +
+                '<img class="ad-proof-thumb" data-receipt="' + esc(r.id) + '" alt="Foto bukti penerimaan" title="Klik untuk memperbesar" hidden>' +
+                '<p class="ad-help" data-receipt-state="' + esc(r.id) + '">Memuat foto...</p>' +
+                '<dl class="ad-dl" style="margin-top:12px">' +
+                    "<dt>Status</dt><dd>" + A.receiptBadge(r.status) + "</dd>" +
+                    "<dt>Dikirim</dt><dd>" + esc(A.formatDateTime(r.uploadedAt)) + "</dd>" +
+                    (r.verifiedAt ? "<dt>Diperiksa</dt><dd>" + esc(r.verifiedBy) + " · " + esc(A.formatDateTime(r.verifiedAt)) + "</dd>" : "") +
+                    (r.rejectReason ? "<dt>Alasan</dt><dd>" + esc(r.rejectReason) + "</dd>" : "") +
+                "</dl>" +
+                (r.status === "Pending" && order.status === "Shipped"
+                    ? '<div class="ad-actions" style="margin-top:14px">' +
+                          // Aktif setelah fotonya tampil: bukti tidak disetujui tanpa dilihat
+                          '<button type="button" class="pr-btn-primary ad-btn-sm" id="approveReceiptBtn" disabled>Setujui Bukti</button>' +
+                          '<button type="button" class="pr-btn-outline ad-btn-sm ad-btn-danger" id="rejectReceiptBtn">Tolak</button></div>'
+                    : "") +
+            "</div>";
+        }).join(""));
+    }
+
     function statusCard() {
         var next = Store.NEXT_STATUS[order.status] || [];
         var body;
-        if (!next.length) {
+        if (order.status === "Shipped") {
+            // Tidak ada perubahan manual: pesanan selesai lewat persetujuan bukti
+            body = '<p class="ad-help">' + (Store.findReceipt(order, "Pending")
+                ? "Periksa bukti penerimaan di atas. Pesanan selesai setelah bukti disetujui."
+                : "Pesanan tetap Dikirim sampai Customer mengirim bukti penerimaan dan Admin menyetujuinya.") + "</p>";
+        } else if (!next.length) {
             body = '<p class="ad-help">' + (order.status === "Completed" ? "Pesanan sudah selesai." : "Pesanan sudah dibatalkan.") +
                    " Status tidak dapat diubah lagi.</p>";
         } else {
@@ -151,15 +184,44 @@
         $("orderDetail").innerHTML =
             '<div class="ad-grid">' +
                 '<div class="ad-col">' + customerCard() + itemsCard() + historyCard() + "</div>" +
-                '<div class="ad-col">' + paymentCard() + shippingCard() + statusCard() + "</div>" +
+                '<div class="ad-col">' + paymentCard() + shippingCard() + receiptCard() + statusCard() + "</div>" +
             "</div>";
         bindActions();
+        loadReceiptPhotos();
+    }
+
+    var photoUrls = []; // URL foto dari tampilan sebelumnya, dilepas saat dirender ulang
+
+    function loadReceiptPhotos() {
+        photoUrls.forEach(function (u) { URL.revokeObjectURL(u); });
+        photoUrls = [];
+        Store.receiptsOf(order).forEach(function (r) {
+            var img = document.querySelector('[data-receipt="' + r.id + '"]');
+            var state = document.querySelector('[data-receipt-state="' + r.id + '"]');
+            window.SweetiisReceipts.load(r.imageKey).then(function (blob) {
+                if (!document.body.contains(img)) return; // sudah dirender ulang
+                if (!blob) { state.textContent = "Foto tidak ditemukan di browser ini."; return; }
+                img.onload = function () {
+                    state.hidden = true;
+                    if (r.status === "Pending" && $("approveReceiptBtn")) $("approveReceiptBtn").disabled = false;
+                };
+                img.src = URL.createObjectURL(blob);
+                photoUrls.push(img.src);
+                img.hidden = false;
+                img.addEventListener("click", function () {
+                    showProof("Bukti Penerimaan", img.src, (r.fileName ? r.fileName + " · " : "") + A.formatDateTime(r.uploadedAt));
+                });
+            }).catch(function () {
+                state.textContent = "Foto gagal dimuat dari penyimpanan browser.";
+            });
+        });
     }
 
     /* ---------------- Aksi ---------------- */
 
-    var verifyModal = $("verifyModal"), rejectModal = $("rejectModal"), proofModal = $("proofModal");
-    [verifyModal, rejectModal, proofModal].forEach(A.bindModal);
+    var verifyModal = $("verifyModal"), rejectModal = $("rejectModal"), proofModal = $("proofModal"),
+        receiptRejectModal = $("receiptRejectModal");
+    [verifyModal, rejectModal, proofModal, receiptRejectModal].forEach(A.bindModal);
 
     function after(result, title, message) {
         if (!result.ok) { A.toast("Gagal", result.error, "error"); return false; }
@@ -206,14 +268,45 @@
         after(result, "Pembayaran ditolak", "Stok tidak berubah.");
     });
 
-    function openProof() {
-        $("proofFull").src = order.payment.proof;
-        $("proofCaption").textContent = (order.payment.proofName || "") + " · " + order.payment.method + " · " +
-                                        A.formatRupiah(order.payment.amount);
+    function showProof(title, src, caption) {
+        $("proofTitle").textContent = title;
+        $("proofFull").alt = title;
+        $("proofFull").src = src;
+        $("proofCaption").textContent = caption;
         A.openModal(proofModal);
     }
 
+    function openProof() {
+        showProof("Bukti Pembayaran", order.payment.proof,
+                  (order.payment.proofName || "") + " · " + order.payment.method + " · " + A.formatRupiah(order.payment.amount));
+    }
+
+    // Bukti yang sedang ditinjau, agar keputusan tidak jatuh ke bukti lain
+    var reviewingId = "";
+
+    $("confirmReceiptRejectBtn").addEventListener("click", function () {
+        var result = Store.rejectReceipt(order.id, reviewingId, $("receiptRejectReason").value);
+        if (!result.ok) { $("receiptRejectError").textContent = result.error; return; }
+        A.closeModal(receiptRejectModal);
+        after(result, "Bukti ditolak", "Customer dapat mengirim foto baru.");
+    });
+
+    function bindReceiptActions() {
+        var pending = Store.findReceipt(order, "Pending");
+        var approve = $("approveReceiptBtn"), reject = $("rejectReceiptBtn");
+        if (approve) approve.addEventListener("click", function () {
+            if (!confirm("Setujui bukti penerimaan " + order.id + "? Pesanan menjadi Selesai dan tidak dapat diubah lagi.")) return;
+            after(Store.approveReceipt(order.id, pending.id), "Bukti disetujui", "Pesanan " + order.id + " selesai.");
+        });
+        if (reject) reject.addEventListener("click", function () {
+            reviewingId = pending.id;
+            $("receiptRejectReason").value = ""; $("receiptRejectError").textContent = "";
+            A.openModal(receiptRejectModal, $("receiptRejectReason"));
+        });
+    }
+
     function bindActions() {
+        bindReceiptActions();
         var v = $("verifyBtn"), r = $("rejectBtn"), s = $("saveStatusBtn");
         if (v) v.addEventListener("click", openVerify);
         if (r) r.addEventListener("click", function () {

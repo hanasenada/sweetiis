@@ -14,7 +14,7 @@
 
     <link rel="stylesheet" href="dashboard.css">
     <link rel="stylesheet" href="products.css">
-    <link rel="stylesheet" href="admin.css">
+    <link rel="stylesheet" href="admin.css?v=2">
 </head>
 <body class="db-body" data-admin-page="orders" data-admin-title="Detail Pesanan">
 
@@ -113,9 +113,35 @@
         </div>
     </div>
 
+    <!-- ================= MODAL: TOLAK BUKTI PENERIMAAN ================= -->
+    <div class="pr-modal" id="receiptRejectModal" hidden>
+        <div class="pr-modal-backdrop" data-close></div>
+        <div class="pr-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="receiptRejectTitle">
+            <div class="pr-modal-header">
+                <h2 id="receiptRejectTitle">Tolak Bukti Penerimaan</h2>
+                <button type="button" class="pr-modal-close" data-close aria-label="Tutup">
+                    <svg class="db-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+            <div class="pr-modal-body">
+                <div class="pr-field">
+                    <label class="pr-label" for="receiptRejectReason">Alasan penolakan (opsional)</label>
+                    <textarea id="receiptRejectReason" rows="3" maxlength="200" placeholder="Contoh: Foto buram / barang tidak terlihat"></textarea>
+                    <small class="ad-help">Alasan terlihat oleh Customer. Pesanan tetap Dikirim dan Customer dapat mengirim foto baru.</small>
+                </div>
+                <small class="pr-error" id="receiptRejectError" role="alert"></small>
+            </div>
+            <div class="pr-modal-footer">
+                <button type="button" class="pr-btn-outline" data-close>Batal</button>
+                <button type="button" class="pr-btn-primary" id="confirmReceiptRejectBtn">Tolak Bukti</button>
+            </div>
+        </div>
+    </div>
+
     <script src="../products-data.js"></script>
-    <script src="../sweetiis-store.js"></script>
-    <script src="admin-shell.js"></script>
-    <script src="order-detail.js"></script>
+    <script src="../sweetiis-store.js?v=2"></script>
+    <script src="../receipt-store.js"></script>
+    <script src="admin-shell.js?v=2"></script>
+    <script src="order-detail.js?v=2"></script>
 </body>
 </html>

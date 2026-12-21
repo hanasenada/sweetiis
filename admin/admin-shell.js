@@ -92,6 +92,7 @@
     var ORDER_VARIANT = { "Waiting Payment": "warn", "Processing": "info", "Shipped": "maroon", "Completed": "ok", "Cancelled": "muted" };
     var PAYMENT_VARIANT = { "Pending": "warn", "Verified": "ok", "Rejected": "danger" };
     var STOCK_VARIANT = { ok: "ok", low: "warn", out: "danger" };
+    var RECEIPT_VARIANT = { "Pending": "warn", "Approved": "ok", "Rejected": "danger" };
 
     function orderBadge(status) {
         var Store = global.SweetiisStore;
@@ -104,6 +105,11 @@
         var Store = global.SweetiisStore;
         if (orderStatus === "Cancelled" && status === "Pending") return badge("Tidak diproses", "muted");
         return badge(Store ? (Store.PAYMENT_STATUS[status] || status) : status, PAYMENT_VARIANT[status]);
+    }
+
+    // Status bukti penerimaan barang
+    function receiptBadge(status, prefix) {
+        return badge((prefix || "") + (global.SweetiisStore.RECEIPT_STATUS[status] || status), RECEIPT_VARIANT[status]);
     }
 
     function stockBadge(stock) {
@@ -223,7 +229,8 @@
         var Store = global.SweetiisStore;
         if (!Store) return 0;
         return Store.listOrders().filter(function (o) {
-            return o.status === "Waiting Payment" && o.payment && o.payment.status === "Pending";
+            return (o.status === "Waiting Payment" && o.payment && o.payment.status === "Pending") ||
+                   (o.receipts || []).some(function (r) { return r.status === "Pending"; });
         }).length;
     }
 
@@ -232,7 +239,7 @@
         var links = NAV.map(function (item) {
             var active = item.key === page;
             var count = item.key === "orders" && pending > 0
-                ? '<span class="db-nav-count" title="Pembayaran menunggu verifikasi">' + pending + "</span>" : "";
+                ? '<span class="db-nav-count" title="Pembayaran atau bukti penerimaan menunggu verifikasi">' + pending + "</span>" : "";
             return '<a href="' + item.href + '"' + (active ? ' class="active" aria-current="page"' : "") + ">" +
                    icon(item.key) + "<span>" + escapeHtml(item.label) + "</span>" + count + "</a>";
         }).join("");
@@ -304,6 +311,7 @@
         badge: badge,
         orderBadge: orderBadge,
         paymentBadge: paymentBadge,
+        receiptBadge: receiptBadge,
         stockBadge: stockBadge,
         toast: toast,
         downloadCsv: downloadCsv,

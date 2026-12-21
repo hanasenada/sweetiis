@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>About Us - Sweetiis</title>
+    <title>Sign In - Sweetiis</title>
 
     <link rel="stylesheet" href="style.css">
 
@@ -40,7 +40,8 @@
             </div>
 
             <!-- KANAN -->
-            <div class="login-right">
+            <form class="login-right" novalidate
+                  onsubmit="event.preventDefault(); login();">
 
                 <h2>Sign In</h2>
 
@@ -67,8 +68,8 @@
                 </div>
 
                 <button
-                    class="login-btn"
-                    onclick="login()">
+                    type="submit"
+                    class="login-btn">
 
                     Login to Account
 
@@ -84,17 +85,17 @@
 
                 </p>
 
-            </div>
+            </form>
 
         </div>
 
     </section>
 
-</body>
 
 <!-- Login Admin (mode demo) & toast notifikasi -->
 <script src="admin-auth.js?v=3"></script>
 <script src="toast.js?v=3"></script>
+<script src="customer-session.js"></script>
 
 <script>
 
@@ -153,6 +154,9 @@ if(ADMIN_MODE){
     document.querySelector(".login-right h2").textContent =
         "Admin Sign In";
 
+    document.title =
+        "Admin Sign In - Sweetiis";
+
     document.getElementById("email").placeholder =
         ADMIN_EMAIL;
 
@@ -164,6 +168,10 @@ if(ADMIN_MODE){
         signup.style.display = "none";
     }
 }
+
+// Login diminta halaman lain (?next=): bawa tujuan ke halaman daftar
+document.querySelector(".signup-link a").href =
+    SweetiisCustomer.withNext("register.html");
 
 function login(){
 
@@ -231,7 +239,18 @@ function login(){
         return;
     }
 
-    // ---- Login Customer (alur & tujuan tetap seperti sebelumnya) ----
+    // ---- Login Customer (sesi demo, lihat customer-session.js) ----
+    if(!SweetiisCustomer.login(email)){
+
+        notify(
+            "Login tidak dapat diproses",
+            "Isi email dengan benar dan pastikan penyimpanan browser aktif.",
+            "error"
+        );
+
+        return;
+    }
+
     notify(
         "Login Successful!",
         "Selamat datang di Sweetiis."
@@ -245,7 +264,7 @@ function login(){
     setTimeout(function(){
 
         window.location.href =
-        "index.html";
+            SweetiisCustomer.afterLoginUrl();
 
     }, 500);
 

@@ -10,6 +10,8 @@
      sweetiisStockMutations  -> mutasi_stok
      sweetiisOrders          -> pesanan + detail_pesanan + pembayaran
                                 + pengiriman + riwayat_status_pesanan
+                                + bukti_penerimaan (order.receipts; fotonya
+                                di IndexedDB, lihat receipt-store.js)
 
    Status mengikuti CHECK constraint di database/02_create_tables.sql:
      pesanan.status_pesanan      : Waiting Payment, Processing, Shipped,
@@ -17,6 +19,8 @@
      pembayaran.status_pembayaran: Pending, Verified, Rejected
      pengiriman.status_pengiriman: Preparing, Shipped, Delivered
      mutasi_stok.jenis_mutasi    : Masuk, Keluar
+     bukti_penerimaan.status_verifikasi (06_migration_v2.sql):
+                                   Pending, Approved, Rejected
 
    Aturan stok:
    - Pesanan baru TIDAK mengurangi stok.
@@ -25,6 +29,14 @@
    - Verifikasi ditolak jika stok tidak cukup (stok tidak pernah negatif).
    - Pesanan terverifikasi yang dibatalkan -> stok dikembalikan
      (mutasi Masuk, ditandai order.stock.returned).
+
+   Aturan bukti penerimaan barang:
+   - Dikirim oleh Customer pemilik pesanan (order.customer.email) dan
+     hanya saat pesanan Shipped.
+   - Paling banyak satu bukti Pending/Approved per pesanan; bukti
+     Rejected tetap disimpan sebagai riwayat.
+   - Pesanan menjadi Completed HANYA lewat approveReceipt(), yaitu saat
+     Admin menyetujui bukti. updateStatus() tidak dapat melakukannya.
 
    Wajib dimuat SETELAH products-data.js.
 ========================================================= */
@@ -57,11 +69,17 @@
         "Shipped": "Dikirim",
         "Delivered": "Diterima"
     };
-    // Perubahan status manual oleh Admin (verifikasi punya aksi sendiri)
+    var RECEIPT_STATUS = {
+        "Pending": "Menunggu Verifikasi Admin",
+        "Approved": "Disetujui",
+        "Rejected": "Ditolak"
+    };
+    // Perubahan status manual oleh Admin. Verifikasi pembayaran dan
+    // persetujuan bukti penerimaan (Shipped -> Completed) punya aksi sendiri.
     var NEXT_STATUS = {
         "Waiting Payment": ["Cancelled"],
         "Processing": ["Shipped", "Cancelled"],
-        "Shipped": ["Completed"],
+        "Shipped": [],
         "Completed": [],
         "Cancelled": []
     };
@@ -250,9 +268,10 @@
         return "#UMKM-" + Math.floor(100000 + Math.random() * 900000);
     }
 
-    // Dipanggil saat Customer menekan "Saya Sudah Bayar" di cart.html
-    // input: { id, customer:{name,phone,address}, items:[{productId,name,price,qty,image}],
+    // Dipanggil oleh checkout-order.js saat Customer membayar di cart.html
+    // input: { id, customer:{name,email,phone,address}, items:[{productId,name,price,qty,image}],
     //          method, proof (data URL / null), proofName }
+    // customer.email = email sesi Customer, penanda pemilik pesanan
     function createOrder(input) {
         var items = (input.items || []).filter(function (i) { return i && Number(i.qty) > 0; })
             .map(function (i) {
@@ -281,6 +300,7 @@
             createdAt: at,
             customer: {
                 name: String(customer.name || "").trim(),
+                email: normalizeEmail(customer.email),
                 phone: String(customer.phone || "").trim(),
                 address: String(customer.address || "").trim()
             },
@@ -307,8 +327,7 @@
             history: []
         };
         addHistory(order, null, "Waiting Payment", "Customer",
-                   "Pesanan dibuat dan bukti pembayaran " + (order.payment.proof ? "diunggah" : "belum diunggah") +
-                   " (" + order.payment.method + ").");
+                   "Pesanan dibuat (" + order.payment.method + ").");
         orders.push(order);
         if (!writeList(ORDERS_KEY, orders)) return fail("Pesanan gagal disimpan (penyimpanan browser penuh?).");
         return ok({ order: order });
@@ -409,6 +428,9 @@
         return transaction(function () {
             var order = getOrder(id);
             if (!order) return fail("Pesanan tidak ditemukan.");
+            if (newStatus === "Completed") {
+                return fail("Pesanan hanya dapat selesai setelah Admin menyetujui bukti penerimaan dari Customer.");
+            }
             var allowed = NEXT_STATUS[order.status] || [];
             if (allowed.indexOf(newStatus) === -1) {
                 return fail("Status " + (ORDER_STATUS[order.status] || order.status) + " tidak dapat diubah menjadi " +
@@ -437,11 +459,6 @@
             }
 
             if (newStatus === "Shipped") { order.shipping.status = "Shipped"; order.shipping.shippedAt = at; }
-            if (newStatus === "Completed") {
-                order.shipping.status = "Delivered";
-                order.shipping.deliveredAt = at;
-                if (!order.shipping.shippedAt) order.shipping.shippedAt = at;
-            }
 
             var from = order.status;
             order.status = newStatus;
@@ -449,6 +466,123 @@
             if (!saveOrder(order)) return fail("Pesanan gagal disimpan.");
             return ok({ order: order });
         });
+    }
+
+    /* ---------------- Bukti penerimaan barang ---------------- */
+
+    function normalizeEmail(email) {
+        return String(email || "").trim().toLowerCase();
+    }
+
+    // Pesanan lama tanpa email tidak punya pemilik yang dapat dipastikan
+    function isOwner(order, email) {
+        email = normalizeEmail(email);
+        return email !== "" && normalizeEmail(order.customer && order.customer.email) === email;
+    }
+
+    function listOrdersOf(email) {
+        return listOrders().filter(function (o) { return isOwner(o, email); });
+    }
+
+    // Pesanan milik orang lain diperlakukan sama dengan tidak ditemukan
+    function getOrderOf(id, email) {
+        var order = getOrder(id);
+        return order && isOwner(order, email) ? order : null;
+    }
+
+    // Urut dari yang paling lama; yang terakhir adalah bukti terbaru
+    function receiptsOf(order) {
+        return Array.isArray(order.receipts) ? order.receipts : [];
+    }
+
+    function findReceipt(order, status) {
+        return receiptsOf(order).filter(function (r) { return r.status === status; })[0] || null;
+    }
+
+    function latestReceipt(order) {
+        var list = receiptsOf(order);
+        return list.length ? list[list.length - 1] : null;
+    }
+
+    // Bolehkah Customer ini mengirim bukti untuk pesanan ini?
+    function checkReceipt(order, email) {
+        if (!order || !isOwner(order, email)) return fail("Pesanan tidak ditemukan di akun Anda.");
+        if (findReceipt(order, "Approved")) return fail("Bukti penerimaan pesanan ini sudah disetujui.");
+        if (findReceipt(order, "Pending")) return fail("Bukti penerimaan sudah dikirim dan sedang menunggu verifikasi Admin.");
+        if (order.status !== "Shipped") {
+            return fail("Bukti penerimaan hanya dapat dikirim untuk pesanan yang sedang dikirim. Status pesanan ini: " +
+                        (ORDER_STATUS[order.status] || order.status) + ".");
+        }
+        return ok();
+    }
+
+    // photo: { key (kunci foto di receipt-store.js), name, type, size }
+    function addReceipt(id, email, photo) {
+        return transaction(function () {
+            var order = getOrder(id);
+            var allowed = checkReceipt(order, email);
+            if (!allowed.ok) return allowed;
+            if (!photo || !photo.key) return fail("Foto bukti penerimaan belum tersimpan.");
+
+            var receipt = {
+                id: makeId("BKT-"),
+                imageKey: photo.key,
+                fileName: String(photo.name || ""),
+                fileType: String(photo.type || ""),
+                fileSize: Number(photo.size) || 0,
+                uploadedAt: nowISO(),
+                status: "Pending",
+                verifiedAt: null,
+                verifiedBy: null,
+                rejectReason: ""
+            };
+            order.receipts = receiptsOf(order).concat(receipt);
+            addHistory(order, order.status, order.status, "Customer",
+                       "Bukti penerimaan dikirim; menunggu verifikasi Admin.");
+            if (!saveOrder(order)) return fail("Bukti gagal disimpan (penyimpanan browser penuh?).");
+            return ok({ order: order, receipt: receipt });
+        });
+    }
+
+    // Menyetujui / menolak bukti yang masih Pending
+    function reviewReceipt(id, receiptId, status, reason, admin) {
+        admin = admin || ADMIN_NAME;
+        reason = String(reason || "").trim();
+        return transaction(function () {
+            var order = getOrder(id);
+            if (!order) return fail("Pesanan tidak ditemukan.");
+            var receipt = receiptsOf(order).filter(function (r) { return r.id === receiptId; })[0];
+            if (!receipt) return fail("Bukti penerimaan tidak ditemukan.");
+            if (receipt.status !== "Pending") return fail("Bukti penerimaan ini sudah diverifikasi sebelumnya.");
+            if (order.status !== "Shipped") return fail("Pesanan ini tidak sedang dikirim.");
+
+            var at = nowISO();
+            receipt.status = status;
+            receipt.verifiedAt = at;
+            receipt.verifiedBy = admin;
+            if (status === "Approved") {
+                order.shipping.status = "Delivered";
+                order.shipping.deliveredAt = at;
+                if (!order.shipping.shippedAt) order.shipping.shippedAt = at;
+                order.status = "Completed";
+                addHistory(order, "Shipped", "Completed", admin, "Bukti penerimaan disetujui; pesanan selesai.");
+            } else {
+                receipt.rejectReason = reason;
+                addHistory(order, order.status, order.status, admin,
+                           "Bukti penerimaan ditolak" + (reason ? ": " + reason : "."));
+            }
+            if (!saveOrder(order)) return fail("Pesanan gagal disimpan.");
+            return ok({ order: order, receipt: receipt });
+        });
+    }
+
+    function approveReceipt(id, receiptId, admin) {
+        return reviewReceipt(id, receiptId, "Approved", "", admin);
+    }
+
+    // reason opsional, sesuai kolom alasan_penolakan yang boleh kosong
+    function rejectReceipt(id, receiptId, reason, admin) {
+        return reviewReceipt(id, receiptId, "Rejected", reason, admin);
     }
 
     /* ---------------- Ringkasan untuk Dashboard & Reports ---------------- */
@@ -464,6 +598,7 @@
             pendingVerification: 0,
             processing: 0,
             shipped: 0,
+            pendingReceipts: 0,  // bukti penerimaan menunggu verifikasi Admin
             completed: 0,
             cancelled: 0,
             revenue: 0,
@@ -477,6 +612,7 @@
             }
             if (o.status === "Processing") s.processing++;
             if (o.status === "Shipped") s.shipped++;
+            if (findReceipt(o, "Pending")) s.pendingReceipts++;
             if (o.status === "Completed") s.completed++;
             if (o.status === "Cancelled") s.cancelled++;
             if (isRevenue(o)) {
@@ -496,6 +632,7 @@
         ORDER_STATUS: ORDER_STATUS,
         PAYMENT_STATUS: PAYMENT_STATUS,
         SHIPPING_STATUS: SHIPPING_STATUS,
+        RECEIPT_STATUS: RECEIPT_STATUS,
         NEXT_STATUS: NEXT_STATUS,
         stockOf: stockOf,
         stockStatus: stockStatus,
@@ -509,6 +646,15 @@
         verifyPayment: verifyPayment,
         rejectPayment: rejectPayment,
         updateStatus: updateStatus,
+        listOrdersOf: listOrdersOf,
+        getOrderOf: getOrderOf,
+        receiptsOf: receiptsOf,
+        findReceipt: findReceipt,
+        latestReceipt: latestReceipt,
+        checkReceipt: checkReceipt,
+        addReceipt: addReceipt,
+        approveReceipt: approveReceipt,
+        rejectReceipt: rejectReceipt,
         isRevenue: isRevenue,
         summarize: summarize
     };

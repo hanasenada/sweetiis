@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>About Us - Sweetiis</title>
+    <title>Products - Sweetiis</title>
 
     <link rel="stylesheet" href="style.css">
 
@@ -43,7 +43,7 @@
              src="images/cart.png">
     </a>
 
-    <a href="signin.html">
+    <a href="profile.html">
         <img class="profile-icon"
              src="images/person-circle 2.png">
     </a>
@@ -69,7 +69,7 @@
             type="text"
             id="searchInput"
             placeholder="Cari menu..."
-            onkeyup="searchProduct()">
+            oninput="searchProduct()">
 
         <i class="fa-solid fa-magnifying-glass"></i>
 
@@ -79,17 +79,20 @@
 
         <span>Filter by:</span>
 
-        <button class="active"
+        <button type="button" class="active"
+            data-filter="all" aria-pressed="true"
             onclick="filterProduct('all')">
             All
         </button>
 
-        <button
+        <button type="button"
+            data-filter="makanan" aria-pressed="false"
             onclick="filterProduct('makanan')">
             Makanan
         </button>
 
-        <button
+        <button type="button"
+            data-filter="minuman" aria-pressed="false"
             onclick="filterProduct('minuman')">
             Minuman
         </button>
@@ -107,6 +110,9 @@
 -->
 
 </section>
+
+<!-- Tampil jika tidak ada produk yang cocok -->
+<p class="product-empty" id="productEmpty" role="status"></p>
 
 <footer class="footer">
 
@@ -141,15 +147,15 @@
             <div class="nav-links">
 
                 <div>
-                    <a href="#">HOME</a>
-                    <a href="#">ABOUT US</a>
-                    <a href="#">PRODUCTS</a>
+                    <a href="index.html">HOME</a>
+                    <a href="about.html">ABOUT US</a>
+                    <a href="products.html">PRODUCTS</a>
                 </div>
 
                 <div>
-                    <a href="#">LOCATION</a>
-                    <a href="#">CONTACT US</a>
-                    <a href="#">PROFILE</a>
+                    <a href="contact-us.html#location">LOCATION</a>
+                    <a href="contact-us.html">CONTACT US</a>
+                    <a href="profile.html">PROFILE</a>
                 </div>
 
             </div>
@@ -234,71 +240,88 @@ function addToCart(name, price, image){
 
 </script>
 
+<!-- Katalog & sinkronisasi harga (sumber harga tunggal) -->
+<script src="products-data.js"></script>
+<script src="price-sync.js"></script>
+
+<!-- Filter kategori & pencarian (dijalankan bersama) -->
 <script>
 
-function filterProduct(category){
+// Variasi penulisan kategori -> tombol filter.
+// Dessert dan makanan ringan termasuk Makanan.
+const CATEGORY_GROUPS = {
+    makanan: ["makanan", "makanan ringan", "dessert", "snack", "camilan", "kue", "food"],
+    minuman: ["minuman", "minuman dingin", "drink", "drinks", "beverage"]
+};
 
-    let products =
-        document.querySelectorAll(".product-card");
+let activeFilter = "all";
 
-    products.forEach(product=>{
+// Kategori kartu berasal dari katalog (data-category diisi price-sync.js)
+function categoryGroup(card){
 
-        if(
-            category === "all" ||
-            product.classList.contains(category)
-        ){
+    let category = card.dataset.category || "";
 
-            product.style.display = "block";
-
-        }else{
-
-            product.style.display = "none";
-
-        }
-
-    });
-
+    return Object.keys(CATEGORY_GROUPS).find(group =>
+        CATEGORY_GROUPS[group].includes(category)
+    ) || "";
 }
 
-</script>
-
-<script>
-
-function searchProduct(){
+function applyProductFilter(){
 
     let keyword =
         document.getElementById("searchInput")
         .value
+        .trim()
         .toLowerCase();
 
-    let products =
-        document.querySelectorAll(".product-card");
+    let visible = 0;
 
-    products.forEach(product=>{
+    document.querySelectorAll(".product-grid .product-card").forEach(card=>{
 
-        let productName =
-            product.querySelector("h3")
-            .innerText
-            .toLowerCase();
+        let name =
+            card.querySelector("h3").textContent.toLowerCase();
 
-        if(productName.includes(keyword)){
+        let show =
+            (activeFilter === "all" || categoryGroup(card) === activeFilter) &&
+            name.includes(keyword);
 
-            product.style.display = "block";
+        card.style.display = show ? "" : "none";
 
-        }else{
-
-            product.style.display = "none";
-
-        }
+        if(show){ visible++; }
 
     });
 
+    document.querySelectorAll(".filter-container button").forEach(button=>{
+
+        let isActive = button.dataset.filter === activeFilter;
+
+        button.classList.toggle("active", isActive);
+        button.setAttribute("aria-pressed", String(isActive));
+
+    });
+
+    document.getElementById("productEmpty").textContent =
+        visible > 0 ? "" :
+        keyword ? "Tidak ada produk yang cocok dengan pencarian ini." :
+        activeFilter === "all" ? "Belum ada produk yang tersedia." :
+        "Belum ada produk pada kategori ini.";
 }
 
-</script>
+function filterProduct(category){
 
-<!-- Katalog & sinkronisasi harga (sumber harga tunggal) -->
-<script src="products-data.js"></script>
-<script src="price-sync.js"></script>
+    activeFilter = category;
+
+    applyProductFilter();
+}
+
+function searchProduct(){
+
+    applyProductFilter();
+}
+
+// Samakan tampilan dengan isi kolom pencarian saat halaman dibuka/dimuat ulang
+window.addEventListener("pageshow", applyProductFilter);
+
+</script>
 </body>
 </html>

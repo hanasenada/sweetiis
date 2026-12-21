@@ -1,0 +1,382 @@
+/* =========================================================
+   SWEETIIS - PROFIL PELANGGAN (profile.html)
+   Acuan: Figma "Profile Pelanggan" (node 3:12219)
+   Semua aturan dibatasi ke .profile-page
+========================================================= */
+
+.profile-page{
+    --maroon:#7A1D27;
+    --maroon-soft:#883A48;
+    --text:#1B1C19;
+    --card-border:rgba(122,29,39,.2);
+    --menu-border:#BDCABC;
+
+    background:#ffffff;
+    color:var(--text);
+}
+
+.profile-main,
+.profile-main *{
+    font-family:'Plus Jakarta Sans',sans-serif;
+}
+
+.profile-page [hidden]{
+    display:none;
+}
+
+.profile-page :is(a, button):focus-visible{
+    outline:2px solid var(--maroon);
+    outline-offset:2px;
+}
+
+/* ---------- Isi halaman ---------- */
+
+.profile-main{
+    width:100%;
+    max-width:780px;
+    margin:0 auto;
+    padding:59px 20px 64px;
+}
+
+.profile-notice{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:16px;
+
+    margin:-38px 0 40px;
+    padding:12px 16px;
+
+    border:1px solid var(--card-border);
+    border-radius:12px;
+    background:rgba(122,29,39,.05);
+
+    font-size:14px;
+    line-height:1.5;
+}
+
+.profile-notice a{
+    color:var(--maroon);
+    font-weight:700;
+}
+
+.profile-header{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+
+    min-height:240px;
+    padding:0 20px 32px;
+
+    border-radius:12px;
+    background:#ffffff;
+    box-shadow:0 4px 12px rgba(0,0,0,.05);
+
+    text-align:center;
+}
+
+.profile-avatar{
+    position:relative;
+
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex:none;
+
+    width:150px;
+    height:150px;
+    margin-top:-17px;
+
+    border:4px solid var(--maroon-soft);
+    border-radius:50%;
+    background:#ffffff;
+
+    color:var(--maroon-soft);
+    font-size:48px;
+    font-weight:700;
+}
+
+.profile-avatar-edit{
+    position:absolute;
+    left:109px;
+    top:113px;
+
+    width:24px;
+    height:24px;
+
+    border:0;
+    border-radius:50%;
+    background:none;
+    cursor:pointer;
+}
+
+/* Area sentuh lebih besar dari ikon 24px */
+.profile-avatar-edit::after{
+    content:"";
+    position:absolute;
+    inset:-10px;
+}
+
+.profile-header h1{
+    margin-top:11px;
+
+    font-size:16px;
+    font-weight:400;
+    line-height:24px;
+    overflow-wrap:anywhere;
+}
+
+.profile-badge{
+    display:flex;
+    align-items:center;
+    gap:6px;
+
+    min-height:32px;
+    margin-top:8px;
+    padding:4px 16px;
+
+    border-radius:999px;
+    background:var(--maroon-soft);
+
+    color:#ffffff;
+    font-size:16px;
+    line-height:24px;
+}
+
+/* Warna asli ikon di Figma sama dengan latar badge sehingga tidak terlihat */
+.profile-badge img{
+    filter:brightness(0) invert(1);
+}
+
+/* ---------- Section ---------- */
+
+.profile-section{
+    margin-top:32px;
+}
+
+.profile-header + .profile-section{
+    margin-top:15px;
+}
+
+.profile-section h2{
+    padding-left:4px;
+
+    font-size:16px;
+    font-weight:700;
+    line-height:24px;
+}
+
+.profile-section-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+}
+
+.profile-link{
+    padding:0 4px;
+
+    border:0;
+    background:none;
+    color:#0453CD;
+
+    font-size:16px;
+    font-weight:700;
+    line-height:24px;
+    cursor:pointer;
+}
+
+/* ---------- Informasi pribadi ---------- */
+
+.profile-info{
+    display:grid;
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+    gap:16px;
+    margin-top:16px;
+}
+
+.profile-info-card{
+    display:flex;
+    align-items:center;
+    gap:8px;
+
+    min-height:82px;
+    padding:14px 10px 14px 20px;
+
+    border:1px solid var(--card-border);
+    border-radius:12px;
+    background:#ffffff;
+}
+
+.profile-info-card img{
+    flex:none;
+}
+
+.profile-info-card div{
+    min-width:0;
+}
+
+.profile-info-card dt{
+    color:var(--maroon);
+    font-size:15px;
+    font-weight:700;
+    line-height:20px;
+}
+
+.profile-info-card dd{
+    font-size:14px;
+    line-height:18px;
+    overflow-wrap:anywhere;
+}
+
+/* ---------- Alamat ---------- */
+
+.profile-address{
+    min-height:114px;
+    margin-top:16px;
+    padding:16px;
+
+    border:1px solid var(--card-border);
+    border-radius:12px;
+    background:#ffffff;
+    box-shadow:0 1px 2px rgba(0,0,0,.05);
+}
+
+.profile-address-head{
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.profile-address-head h3{
+    font-size:16px;
+    font-weight:400;
+    line-height:24px;
+}
+
+.profile-tag{
+    margin-left:8px;
+    padding:2px 8px;
+
+    border-radius:4px;
+    background:rgba(122,29,39,.1);
+    color:var(--maroon);
+
+    font-size:10px;
+    font-weight:700;
+    line-height:15px;
+    letter-spacing:.5px;
+    text-transform:uppercase;
+}
+
+.profile-address-edit{
+    display:flex;
+    align-items:center;
+    gap:4px;
+    margin-left:auto;
+
+    border:0;
+    background:none;
+    color:var(--maroon);
+
+    font-size:16px;
+    line-height:24px;
+    cursor:pointer;
+}
+
+.profile-address p{
+    max-width:448px;
+    margin-top:8px;
+
+    color:#000000;
+    font-size:16px;
+    line-height:24px;
+    overflow-wrap:anywhere;
+}
+
+/* ---------- Pengaturan akun ---------- */
+
+.profile-menu{
+    margin-top:16px;
+
+    border:1px solid var(--menu-border);
+    border-radius:12px;
+    background:#ffffff;
+
+    list-style:none;
+    overflow:hidden;
+}
+
+.profile-menu li + li{
+    border-top:1px solid var(--menu-border);
+}
+
+.profile-menu :is(a, button){
+    display:flex;
+    align-items:center;
+    gap:16px;
+
+    width:100%;
+    min-height:67px;
+    padding:14px 16px;
+
+    border:0;
+    background:none;
+    color:var(--text);
+
+    font-size:16px;
+    line-height:24px;
+    text-align:left;
+    text-decoration:none;
+    cursor:pointer;
+}
+
+.profile-menu :is(a, button):hover{
+    background:rgba(122,29,39,.04);
+}
+
+.profile-menu :is(a, button):focus-visible{
+    outline-offset:-3px;
+    border-radius:12px;
+}
+
+.profile-menu .profile-logout{
+    color:#BA1A1A;
+}
+
+.profile-menu-icon{
+    display:flex;
+    justify-content:center;
+    flex:none;
+    width:36px;
+}
+
+.profile-chevron{
+    margin-left:auto;
+}
+
+/* ---------- Tablet ---------- */
+
+@media (max-width:900px){
+
+    .profile-info-card{
+        padding:14px 8px 14px 14px;
+    }
+}
+
+/* ---------- Mobile ---------- */
+
+@media (max-width:760px){
+
+    .profile-main{
+        padding:52px 16px 40px;
+    }
+
+    .profile-notice{
+        margin:-32px 0 36px;
+    }
+
+    .profile-info{
+        grid-template-columns:1fr;
+        gap:12px;
+    }
+}

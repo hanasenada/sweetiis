@@ -41,7 +41,7 @@
              src="images/cart.png">
     </a>
 
-    <a href="signin.html">
+    <a href="profile.html">
         <img class="profile-icon"
              src="images/person-circle 2.png">
     </a>
@@ -263,38 +263,74 @@
         <div class="faq-right">
 
             <div class="faq-item">
-                <div class="faq-question">
-                    Apa itu Sweetiis?
-                    <span>⌃</span>
-                </div>
+                <h3 class="faq-heading">
+                    <button type="button" class="faq-question" id="faq-question-1"
+                            aria-expanded="false" aria-controls="faq-answer-1">
+                        Apa itu Sweetiis?
+                        <span aria-hidden="true">⌃</span>
+                    </button>
+                </h3>
 
-                <div class="faq-answer">
-                    Sweetiis adalah UMKM kuliner yang menyediakan berbagai makanan dan dessert berkualitas dengan rasa lezat dan tampilan menarik.
-                </div>
-            </div>
-
-            <div class="faq-item">
-                <div class="faq-question">
-                    Layanan apa saja yang tersedia di Sweetiis?
-                    <span>⌃</span>
-                </div>
-
-                <div class="faq-answer">
-                    Sweetiis menyediakan layanan pemesanan makanan dan dessert secara online, serta layanan pengiriman ke alamat Anda.
+                <div class="faq-panel" id="faq-answer-1" role="region" aria-labelledby="faq-question-1">
+                    <div class="faq-panel-inner">
+                        <div class="faq-answer">
+                            Sweetiis adalah UMKM kuliner yang menyediakan berbagai makanan dan dessert berkualitas dengan rasa lezat dan tampilan menarik.
+                        </div>
+                    </div>
                 </div>
             </div>
 
             <div class="faq-item">
-                <div class="faq-question">
-                    Bagaimana cara melakukan checkout?
-                    <span>⌃</span>
+                <h3 class="faq-heading">
+                    <button type="button" class="faq-question" id="faq-question-2"
+                            aria-expanded="false" aria-controls="faq-answer-2">
+                        Layanan apa saja yang tersedia di Sweetiis?
+                        <span aria-hidden="true">⌃</span>
+                    </button>
+                </h3>
+
+                <div class="faq-panel" id="faq-answer-2" role="region" aria-labelledby="faq-question-2">
+                    <div class="faq-panel-inner">
+                        <div class="faq-answer">
+                            Sweetiis menyediakan layanan pemesanan makanan dan dessert secara online, serta layanan pengiriman ke alamat Anda.
+                        </div>
+                    </div>
                 </div>
             </div>
 
             <div class="faq-item">
-                <div class="faq-question">
-                    Metode pembayaran apa saja yang tersedia?
-                    <span>⌃</span>
+                <h3 class="faq-heading">
+                    <button type="button" class="faq-question" id="faq-question-3"
+                            aria-expanded="false" aria-controls="faq-answer-3">
+                        Bagaimana cara melakukan checkout?
+                        <span aria-hidden="true">⌃</span>
+                    </button>
+                </h3>
+
+                <div class="faq-panel" id="faq-answer-3" role="region" aria-labelledby="faq-question-3">
+                    <div class="faq-panel-inner">
+                        <div class="faq-answer">
+                            Pastikan Anda sudah masuk ke akun Customer. Pilih produk yang diinginkan, klik Add to Cart, lalu buka halaman Cart. Periksa pesanan, isi alamat pengiriman, dan pilih metode pembayaran. Klik PAYMENT untuk melihat instruksi, lalu tekan Simulasikan Pembayaran Berhasil. Pembayaran langsung terverifikasi dan pesanan Anda diproses. Ini hanya simulasi untuk demonstrasi, tanpa transaksi uang sungguhan.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="faq-item">
+                <h3 class="faq-heading">
+                    <button type="button" class="faq-question" id="faq-question-4"
+                            aria-expanded="false" aria-controls="faq-answer-4">
+                        Metode pembayaran apa saja yang tersedia?
+                        <span aria-hidden="true">⌃</span>
+                    </button>
+                </h3>
+
+                <div class="faq-panel" id="faq-answer-4" role="region" aria-labelledby="faq-question-4">
+                    <div class="faq-panel-inner">
+                        <div class="faq-answer">
+                            Sweetiis menyediakan metode pembayaran melalui QRIS dan Transfer Bank. Pilih metode pembayaran yang tersedia saat checkout, baca instruksi pembayaran, kemudian tekan Simulasikan Pembayaran Berhasil. Kedua metode ini hanya simulasi untuk demonstrasi, jadi tidak perlu mengirim uang atau mengunggah bukti pembayaran.
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -337,15 +373,15 @@
             <div class="nav-links">
 
                 <div>
-                    <a href="#">HOME</a>
-                    <a href="#">ABOUT US</a>
-                    <a href="#">PRODUCTS</a>
+                    <a href="index.html">HOME</a>
+                    <a href="about.html">ABOUT US</a>
+                    <a href="products.html">PRODUCTS</a>
                 </div>
 
                 <div>
-                    <a href="#">LOCATION</a>
-                    <a href="#">CONTACT US</a>
-                    <a href="#">PROFILE</a>
+                    <a href="contact-us.html#location">LOCATION</a>
+                    <a href="contact-us.html">CONTACT US</a>
+                    <a href="profile.html">PROFILE</a>
                 </div>
 
             </div>
@@ -460,6 +496,27 @@ function addToCart(name, price, image){
 
 
 }
+
+</script>
+
+<!-- FAQ: buka/tutup jawaban, setiap pertanyaan berdiri sendiri -->
+<script>
+
+document.querySelectorAll(".faq-question").forEach(button=>{
+
+    button.addEventListener("click", ()=>{
+
+        let isOpen =
+            button.getAttribute("aria-expanded") === "true";
+
+        button.setAttribute("aria-expanded", String(!isOpen));
+
+        button.closest(".faq-item")
+            .classList.toggle("is-open", !isOpen);
+
+    });
+
+});
 
 </script>
 

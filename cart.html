@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>About Us - Sweetiis</title>
+    <title>Cart - Sweetiis</title>
 
     <link rel="stylesheet" href="style.css">
 
@@ -20,8 +20,9 @@
 <script src="products-data.js"></script>
 <script src="price-sync.js"></script>
 <!-- Stok & penyimpanan pesanan (data untuk Admin) -->
-<script src="sweetiis-store.js"></script>
-<script src="checkout-order.js"></script>
+<script src="sweetiis-store.js?v=2"></script>
+<script src="customer-session.js"></script>
+<script src="checkout-order.js?v=4"></script>
 </head>
 <body>
 
@@ -49,7 +50,7 @@
              src="images/cart.png">
     </a>
 
-    <a href="signin.html">
+    <a href="profile.html">
         <img class="profile-icon"
              src="images/person-circle 2.png">
     </a>
@@ -99,8 +100,7 @@
                 <label>Shipping Address</label>
 
                 <textarea id="address"
-                placeholder="Jln. Letjend S Parman III No.12b">
-                </textarea>
+                placeholder="Jln. Letjend S Parman III No.12b"></textarea>
 
             </div>
 
@@ -173,15 +173,15 @@
              class="qris-img"
              alt="QRIS Payment">
 
-        <label class="proof-upload">
-            <span class="proof-label">Unggah bukti pembayaran (opsional)</span>
-            <input type="file" class="proof-input" accept="image/*">
-            <small class="proof-status"></small>
-        </label>
+        <div class="demo-note">
+            <strong>Simulasi pembayaran</strong>
+            <p>Kode QRIS di atas hanya contoh. Pada pembayaran sungguhan, kode dipindai lewat aplikasi bank atau e-wallet.</p>
+            <p>Jangan mengirim uang. Tekan tombol di bawah untuk menyimulasikan pembayaran.</p>
+        </div>
 
-        <button class="confirm-payment-btn"
+        <button type="button" class="confirm-payment-btn"
             onclick="completePayment()">
-            Saya Sudah Bayar
+            Simulasikan Pembayaran Berhasil
         </button>
 
     </div>
@@ -223,15 +223,15 @@
 
         </div>
 
-        <label class="proof-upload">
-            <span class="proof-label">Unggah bukti pembayaran (opsional)</span>
-            <input type="file" class="proof-input" accept="image/*">
-            <small class="proof-status"></small>
-        </label>
+        <div class="demo-note">
+            <strong>Simulasi pembayaran</strong>
+            <p>Nomor di atas hanya contoh. Pada pembayaran sungguhan, total ditransfer ke nomor Virtual Account.</p>
+            <p>Jangan mengirim uang. Tekan tombol di bawah untuk menyimulasikan pembayaran.</p>
+        </div>
 
-        <button class="confirm-payment-btn"
+        <button type="button" class="confirm-payment-btn"
             onclick="completePayment()">
-            Saya Sudah Bayar
+            Simulasikan Pembayaran Berhasil
         </button>
 
         </div>
@@ -275,15 +275,15 @@
             <div class="nav-links">
 
                 <div>
-                    <a href="#">HOME</a>
-                    <a href="#">ABOUT US</a>
-                    <a href="#">PRODUCTS</a>
+                    <a href="index.html">HOME</a>
+                    <a href="about.html">ABOUT US</a>
+                    <a href="products.html">PRODUCTS</a>
                 </div>
 
                 <div>
-                    <a href="#">LOCATION</a>
-                    <a href="#">CONTACT US</a>
-                    <a href="#">PROFILE</a>
+                    <a href="contact-us.html#location">LOCATION</a>
+                    <a href="contact-us.html">CONTACT US</a>
+                    <a href="profile.html">PROFILE</a>
                 </div>
 
             </div>
@@ -331,29 +331,114 @@
 
 <script>
 
-function showQRIS(){
+// Data pengiriman hanya boleh dilihat Customer yang mengisinya
+const SHIPPING_FIELDS =
+    ["fullName", "phoneNumber", "address"]
+    .map(id => document.getElementById(id));
 
-    let name =
-        document.getElementById("fullName").value;
+SHIPPING_FIELDS.forEach(field=>{
 
-    let phone =
-        document.getElementById("phoneNumber").value;
+    field.addEventListener("input", SweetiisCustomer.claimCheckout);
+});
 
-    let address =
-        document.getElementById("address").value;
+// Kosongkan isian jika Customer logout atau akunnya berganti
+function protectShipping(){
 
-    if(
-        name === "" ||
-        phone === "" ||
-        address === ""
-    ){
+    if(SweetiisCustomer.ownsCheckout()){ return; }
+
+    SHIPPING_FIELDS.forEach(field=>{ field.value = ""; });
+
+    SweetiisCustomer.clearCheckout();
+}
+
+function shippingComplete(){
+
+    protectShipping();
+
+    let complete =
+        SHIPPING_FIELDS.every(field =>
+            field.value.trim() !== ""
+        );
+
+    if(!complete){
 
         alert(
             "Please complete shipping information first!"
         );
-
-        return;
     }
+
+    return complete;
+}
+
+// Checkout hanya untuk Customer yang sudah login. Jika belum, isian
+// pengiriman disimpan sementara (tab ini saja) lalu diarahkan ke Sign In.
+function customerReady(){
+
+    if(SweetiisCustomer.isLoggedIn()){ return true; }
+
+    protectShipping();
+
+    SweetiisCustomer.claimCheckout();
+
+    try{
+
+        sessionStorage.setItem(SweetiisCustomer.DRAFT_KEY, JSON.stringify({
+            at: Date.now(),
+            fullName: document.getElementById("fullName").value,
+            phoneNumber: document.getElementById("phoneNumber").value,
+            address: document.getElementById("address").value,
+            method: document.getElementById("qris").checked ? "qris" :
+                    document.getElementById("bank").checked ? "bank" : ""
+        }));
+
+        // Format toast antrean sama dengan toast.js
+        sessionStorage.setItem("sweetiisToast", JSON.stringify({
+            title: "Silakan masuk terlebih dahulu",
+            message: "Login sebagai Customer untuk melanjutkan checkout.",
+            type: "error",
+            at: Date.now()
+        }));
+
+    }catch(e){ /* tanpa penyimpanan: tetap diarahkan */ }
+
+    window.location.href = SweetiisCustomer.CHECKOUT_LOGIN_URL;
+
+    return false;
+}
+
+// Kembalikan isian pengiriman setelah login (berlaku 30 menit)
+(function restoreDraft(){
+
+    if(!SweetiisCustomer.isLoggedIn()){ return; }
+
+    try{
+
+        let draft =
+            JSON.parse(sessionStorage.getItem(SweetiisCustomer.DRAFT_KEY));
+
+        sessionStorage.removeItem(SweetiisCustomer.DRAFT_KEY);
+
+        if(
+            !draft ||
+            !SweetiisCustomer.ownsCheckout() ||
+            !(Date.now() - draft.at < 30 * 60 * 1000)
+        ){ return; }
+
+        SHIPPING_FIELDS.forEach(field=>{
+            field.value = draft[field.id] || "";
+        });
+
+        if(draft.method === "qris" || draft.method === "bank"){
+            document.getElementById(draft.method).checked = true;
+        }
+
+    }catch(e){ /* abaikan */ }
+
+})();
+
+function showQRIS(){
+
+    if(!customerReady() || !shippingComplete()){ return; }
 
     let qris =
         document.getElementById("qris");
@@ -369,6 +454,15 @@ function showQRIS(){
 
     let paymentBtn =
         document.getElementById("paymentBtn");
+
+    if(!qris.checked && !bank.checked){
+
+        alert(
+            "Silakan pilih metode pembayaran!"
+        );
+
+        return;
+    }
 
     qrisBox.style.display = "none";
     bankBox.style.display = "none";
@@ -562,63 +656,96 @@ function addToCart(name,price,image){
     else{ alert(name + " berhasil ditambahkan ke cart!"); }
 }
 
+// Pembayaran simulasi untuk demonstrasi (checkout-order.js)
+let paymentProcessing = false;
+
+function setPaymentProcessing(active){
+
+    paymentProcessing = active;
+
+    document.querySelectorAll(".confirm-payment-btn").forEach(button=>{
+
+        button.disabled = active;
+
+        button.textContent = active
+            ? "Memproses pembayaran..."
+            : "Simulasikan Pembayaran Berhasil";
+    });
+}
+
 function completePayment(){
 
-    let qris =
-        document.getElementById("qris");
-
-    let bank =
-        document.getElementById("bank");
-
-    if(!qris.checked && !bank.checked){
-
-        alert(
-            "Silakan pilih metode pembayaran!"
-        );
-
-        return;
-    }
+    if(paymentProcessing || !customerReady() || !shippingComplete()){ return; }
 
     let paymentMethod =
-        qris.checked
+        document.getElementById("qris").checked
         ? "QRIS"
         : "Transfer Bank";
 
-    localStorage.setItem(
-        "paymentMethod",
-        paymentMethod
-    );
+    setPaymentProcessing(true);
 
-    localStorage.setItem(
-        "paymentTotal",
-        document.getElementById("totalPrice")
-        .innerText
-    );
+    setTimeout(function(){
 
-    let orderId =
-        "#UMKM-" +
-        Math.floor(
-            100000 + Math.random() * 900000
+        // Akun bisa berganti di tab lain selama menunggu
+        if(!customerReady() || !shippingComplete()){
+
+            setPaymentProcessing(false);
+
+            return;
+        }
+
+        let result =
+            SweetiisCheckout.simulatePayment(paymentMethod);
+
+        if(!result.ok){
+
+            alert("Pembayaran tidak dapat diproses.\n" + result.error);
+
+            setPaymentProcessing(false);
+
+            return;
+        }
+
+        localStorage.setItem("paymentMethod", paymentMethod);
+
+        localStorage.setItem(
+            "paymentTotal",
+            "Rp " + result.order.total.toLocaleString("id-ID")
         );
 
-    // Simpan pesanan untuk Admin (checkout-order.js). ID bisa
-    // disesuaikan jika kebetulan sudah dipakai pesanan lain.
-    if(window.SweetiisCheckout){
+        localStorage.setItem("orderId", result.order.id);
 
-        orderId =
-            SweetiisCheckout.saveOrder(orderId, paymentMethod);
-    }
+        localStorage.removeItem("cart");
 
-    localStorage.setItem(
-        "orderId",
-        orderId
-    );
+        window.location.href =
+            "success.html";
 
-    localStorage.removeItem("cart");
-
-    window.location.href =
-        "success.html";
+    }, 800);
 }
+
+// Instruksi mengikuti metode yang dipilih setelah panel terbuka
+document.querySelectorAll('input[name="payment"]').forEach(radio=>{
+
+    radio.addEventListener("change", function(){
+
+        if(document.getElementById("paymentBtn").style.display === "none"){
+
+            showQRIS();
+        }
+    });
+});
+
+// Login/logout di tab lain
+window.addEventListener("storage", protectShipping);
+
+window.addEventListener("pageshow", function(event){
+
+    // Browser dapat memulihkan isian formulir lewat tombol Back
+    protectShipping();
+
+    // Kembali dari halaman sukses: muat ulang agar keranjang lama tidak tampil
+    if(event.persisted){ location.reload(); }
+});
 
 </script>
 

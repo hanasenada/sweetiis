@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>About Us - Sweetiis</title>
+    <title>Sign Up - Sweetiis</title>
 
     <link rel="stylesheet" href="style.css">
 
@@ -26,7 +26,8 @@
     <div class="register-card">
 
         <!-- KIRI -->
-        <div class="register-left">
+        <form class="register-left" novalidate
+              onsubmit="event.preventDefault(); register();">
 
             <h2>Sign Up</h2>
 
@@ -46,8 +47,8 @@
                    id="password"
                    placeholder="Password">
 
-            <button class="register-btn"
-                    onclick="register()">
+            <button type="submit"
+                    class="register-btn">
 
                 Register Your Account
 
@@ -63,7 +64,7 @@
 
             </p>
 
-        </div>
+        </form>
 
         <!-- KANAN -->
         <div class="register-right">
@@ -85,7 +86,15 @@
 
 </section>
 
+<script src="customer-session.js"></script>
+
 <script>
+
+// Kembali ke login dengan tujuan yang sama (?next=)
+const SIGNIN_URL =
+    SweetiisCustomer.withNext("signin.html");
+
+document.querySelector(".login-text a").href = SIGNIN_URL;
 
 function register(){
 
@@ -120,7 +129,7 @@ function register(){
     );
 
     window.location.href =
-    "signin.html";
+    SIGNIN_URL;
 }
 
 </script>

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Bukti Penerimaan - Sweetiis</title>
+
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="customer-orders.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+<body data-orders-page="sent">
+
+    <nav>
+        <div class="logo">
+            <img src="images/logo sweetii.png" alt="Sweetiis Logo">
+        </div>
+
+        <ul>
+            <li><a href="index.html">Home</a></li>
+            <li><a href="about.html">About Us</a></li>
+            <li><a href="products.html">Products</a></li>
+            <li><a href="contact-us.html">Contact Us</a></li>
+        </ul>
+
+        <div class="icons">
+            <a href="products.html" aria-label="Cari produk">
+                <img class="search-icon" src="images/search.png" alt="">
+            </a>
+            <a href="cart.html" aria-label="Keranjang">
+                <img class="cart-icon" src="images/cart.png" alt="">
+            </a>
+            <a href="profile.html" aria-label="Profil saya">
+                <img class="profile-icon" src="images/person-circle 2.png" alt="">
+            </a>
+        </div>
+    </nav>
+
+    <!-- Diisi customer-orders.js dari bukti terbaru pesanan (?id=) -->
+    <main class="co-main co-narrow" id="ordersMain"></main>
+
+<footer class="footer">
+
+    <div class="footer-container">
+
+        <!-- Logo -->
+        <div class="footer-brand">
+            <img src="images/logo sweetii.png" alt="Sweetiis">
+
+            <p>Follow and contact us on:</p>
+
+    <div class="social-icons">
+    <a href="mailto:sweetiisstmk@gmail.com">
+        <img src="images/gmail.png" alt="Email">
+    </a>
+
+    <a href="https://wa.me/6282325337253">
+        <img src="images/wa.png" alt="WhatsApp">
+    </a>
+
+    <a href="https://www.instagram.com/sweetiis.tmk?avpt=ZDVpc2J2ZXk0MW1h" target="_blank" rel="noopener noreferrer">
+        <img src="images/Instagram.png" alt="Instagram">
+    </a>
+    </div>
+
+</div>
+
+        <!-- Navigation -->
+        <div class="footer-nav">
+            <h3>OUR SWEETIIS NAVIGATION</h3>
+
+            <div class="nav-links">
+
+                <div>
+                    <a href="index.html">HOME</a>
+                    <a href="about.html">ABOUT US</a>
+                    <a href="products.html">PRODUCTS</a>
+                </div>
+
+                <div>
+                    <a href="contact-us.html#location">LOCATION</a>
+                    <a href="contact-us.html">CONTACT US</a>
+                    <a href="profile.html">PROFILE</a>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Contact -->
+        <div class="footer-contact">
+
+    <h3>CONTACTS</h3>
+
+    <p>
+        <i class="fa-solid fa-location-dot"></i>
+        Address : Jalan Seroja, Timika
+    </p>
+
+    <p>
+        <i class="fa-solid fa-envelope"></i>
+        Email : sweetiisstmk@gmail.com
+    </p>
+
+    <div class="phone-box">
+
+    <div class="phone-content">
+
+        <i class="fa-solid fa-phone"></i>
+
+        <div class="phone-text">
+            <p>Contact this number:</p>
+            <strong>+62 823 - 2533 - 7253</strong>
+        </div>
+
+    </div>
+
+</div>
+
+</div>
+
+    </div>
+
+    <div class="footer-bottom">
+        © 2024 Sweetiis. Premium Taste from us.
+    </div>
+
+</footer>
+
+    <script src="toast.js?v=3"></script>
+    <script src="products-data.js"></script>
+    <script src="sweetiis-store.js?v=2"></script>
+    <script src="customer-session.js"></script>
+    <script src="customer-orders.js"></script>
+</body>
+</html>

@@ -262,6 +262,7 @@
     function buildCard(product) {
         var card = document.createElement("div");
         card.className = "product-card " + normalize(product.category);
+        card.dataset.category = normalize(product.category); // dipakai filter di products.html
 
         var link = document.createElement("a");
         link.href = detailUrl(product);

@@ -1,25 +1,28 @@
 /* =========================================================
-   SWEETIIS - SIMPAN PESANAN SAAT CHECKOUT (cart.html)
+   SWEETIIS - PEMBAYARAN SIMULASI SAAT CHECKOUT (cart.html)
 
-   Alur pembayaran TIDAK berubah. Saat Customer menekan
-   "Saya Sudah Bayar", completePayment() di cart.html memanggil
-   SweetiisCheckout.saveOrder() untuk menyimpan pesanan ke
-   localStorage "sweetiisOrders" (lihat sweetiis-store.js),
-   lalu proses berjalan seperti biasa ke success.html.
+   Hanya untuk demonstrasi: tidak ada transaksi uang sungguhan
+   dan tidak ada layanan pembayaran eksternal.
 
-   Bukti pembayaran bersifat opsional: gambar diperkecil
-   otomatis agar muat di penyimpanan browser.
+   Saat Customer menekan "Simulasikan Pembayaran Berhasil",
+   completePayment() di cart.html memanggil
+   SweetiisCheckout.simulatePayment(), yang memakai fungsi
+   sweetiis-store.js yang sama dengan halaman Admin:
+     1. checkOrderStock() - stok cukup?
+     2. createOrder()     - simpan pesanan
+     3. verifyPayment()   - pembayaran Verified, stok berkurang
+                            (sekali), pesanan Processing
 
-   Wajib dimuat SETELAH products-data.js dan sweetiis-store.js.
+   Hanya untuk Customer yang sudah login (customer-session.js).
+
+   Wajib dimuat SETELAH products-data.js, sweetiis-store.js,
+   dan customer-session.js.
 ========================================================= */
 
 (function (global) {
     "use strict";
 
-    var MAX_SIZE = 1000;      // sisi terpanjang gambar bukti (px)
-    var QUALITY = 0.72;       // kualitas JPEG
-    var proof = null;         // data URL bukti pembayaran
-    var proofName = "";
+    var VERIFIED_BY = "Simulasi Pembayaran";
 
     function value(id) {
         var el = document.getElementById(id);
@@ -35,106 +38,50 @@
         }
     }
 
-    // Perkecil gambar bukti pembayaran
-    function compress(file, done) {
-        var reader = new FileReader();
-        reader.onload = function () {
-            var img = new Image();
-            img.onload = function () {
-                var scale = Math.min(1, MAX_SIZE / Math.max(img.width, img.height));
-                var canvas = document.createElement("canvas");
-                canvas.width = Math.round(img.width * scale);
-                canvas.height = Math.round(img.height * scale);
-                var ctx = canvas.getContext("2d");
-                ctx.fillStyle = "#ffffff";
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
-                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                done(canvas.toDataURL("image/jpeg", QUALITY));
-            };
-            img.onerror = function () { done(null); };
-            img.src = reader.result;
-        };
-        reader.onerror = function () { done(null); };
-        reader.readAsDataURL(file);
-    }
-
-    function setStatus(text, isError) {
-        var nodes = document.querySelectorAll(".proof-status");
-        for (var i = 0; i < nodes.length; i++) {
-            nodes[i].textContent = text;
-            nodes[i].classList.toggle("is-error", !!isError);
-        }
-    }
-
-    function bindProofInputs() {
-        var inputs = document.querySelectorAll(".proof-input");
-        for (var i = 0; i < inputs.length; i++) {
-            inputs[i].addEventListener("change", function (e) {
-                var file = e.target.files && e.target.files[0];
-                if (!file) return;
-                if (!/^image\//.test(file.type)) {
-                    proof = null; proofName = "";
-                    setStatus("File harus berupa gambar (JPG/PNG).", true);
-                    e.target.value = "";
-                    return;
-                }
-                setStatus("Memproses gambar...", false);
-                compress(file, function (dataUrl) {
-                    if (!dataUrl) {
-                        proof = null; proofName = "";
-                        setStatus("Gambar tidak dapat dibaca. Coba file lain.", true);
-                        return;
-                    }
-                    proof = dataUrl;
-                    proofName = file.name;
-                    setStatus("Bukti terlampir: " + file.name, false);
-                });
-            });
-        }
-    }
-
-    // Dipanggil oleh completePayment(); mengembalikan ID pesanan yang dipakai
-    function saveOrder(orderId, method) {
+    // Hasil: { ok: true, order } atau { ok: false, error }
+    function simulatePayment(method) {
         var Store = global.SweetiisStore;
-        if (!Store) return orderId;
+        if (!Store) return { ok: false, error: "Sistem pesanan gagal dimuat. Muat ulang halaman." };
 
-        var input = {
-            id: orderId,
+        var Customer = global.SweetiisCustomer;
+        if (!Customer || !Customer.isLoggedIn()) {
+            return { ok: false, error: "Silakan login sebagai Customer terlebih dahulu." };
+        }
+
+        var items = readCart().map(function (item) {
+            return {
+                productId: item.productId || null,
+                name: item.name,
+                price: item.price,
+                qty: item.qty,
+                image: item.image
+            };
+        });
+
+        var problems = Store.checkOrderStock({ items: items });
+        if (problems.length) return { ok: false, error: "Stok tidak mencukupi: " + problems.join("; ") + "." };
+
+        var before = localStorage.getItem(Store.ORDERS_KEY);
+        var created = Store.createOrder({
             customer: {
                 name: value("fullName"),
+                email: Customer.currentEmail(), // pemilik pesanan
                 phone: value("phoneNumber"),
                 address: value("address")
             },
-            items: readCart().map(function (item) {
-                return {
-                    productId: item.productId || null,
-                    name: item.name,
-                    price: item.price,
-                    qty: item.qty,
-                    image: item.image
-                };
-            }),
-            method: method,
-            proof: proof,
-            proofName: proofName
-        };
+            items: items,
+            method: method
+        });
+        if (!created.ok) return created;
 
-        var result = Store.createOrder(input);
-        if (!result.ok && proof) {
-            // Penyimpanan penuh: simpan pesanan tanpa gambar bukti
-            input.proof = null;
-            input.proofName = proofName + " (tidak tersimpan: penyimpanan penuh)";
-            result = Store.createOrder(input);
+        var verified = Store.verifyPayment(created.order.id, VERIFIED_BY);
+        if (!verified.ok) {
+            // Jangan tinggalkan pesanan yang pembayarannya gagal diproses
+            if (before === null) localStorage.removeItem(Store.ORDERS_KEY);
+            else localStorage.setItem(Store.ORDERS_KEY, before);
         }
-        if (!result.ok) {
-            if (global.console) console.warn("Pesanan tidak tersimpan:", result.error);
-            return orderId;
-        }
-        return result.order.id;
+        return verified;
     }
 
-    global.SweetiisCheckout = { saveOrder: saveOrder };
-
-    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bindProofInputs);
-    else bindProofInputs();
+    global.SweetiisCheckout = { simulatePayment: simulatePayment };
 })(window);

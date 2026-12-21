@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Konfirmasi Pesanan Tiba - Sweetiis</title>
+
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="customer-orders.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+<body data-orders-page="confirm">
+
+    <nav>
+        <div class="logo">
+            <img src="images/logo sweetii.png" alt="Sweetiis Logo">
+        </div>
+
+        <ul>
+            <li><a href="index.html">Home</a></li>
+            <li><a href="about.html">About Us</a></li>
+            <li><a href="products.html">Products</a></li>
+            <li><a href="contact-us.html">Contact Us</a></li>
+        </ul>
+
+        <div class="icons">
+            <a href="products.html" aria-label="Cari produk">
+                <img class="search-icon" src="images/search.png" alt="">
+            </a>
+            <a href="cart.html" aria-label="Keranjang">
+                <img class="cart-icon" src="images/cart.png" alt="">
+            </a>
+            <a href="profile.html" aria-label="Profil saya">
+                <img class="profile-icon" src="images/person-circle 2.png" alt="">
+            </a>
+        </div>
+    </nav>
+
+    <main class="co-main co-narrow" id="ordersMain">
+
+        <a class="co-back" id="backLink" href="order-status.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+            Kembali ke Status Pesanan
+        </a>
+
+        <header class="co-head">
+            <h1>Konfirmasi Pesanan Tiba</h1>
+            <p class="co-order-id" id="confirmOrderId"></p>
+        </header>
+
+        <!-- Bukti tidak boleh dikirim: alasan dari sweetiis-store.js -->
+        <section class="co-card co-message" id="confirmBlocked" hidden>
+            <h2>Bukti penerimaan tidak dapat dikirim</h2>
+            <p id="confirmBlockedText"></p>
+        </section>
+
+        <form class="co-card" id="confirmForm" novalidate hidden>
+            <p class="co-intro">
+                Pesanan sudah sampai? Unggah foto barang yang Anda terima.
+                Admin akan memeriksa foto tersebut sebelum pesanan dinyatakan selesai.
+            </p>
+
+            <p class="co-note" id="confirmRejected" hidden></p>
+
+            <div class="co-drop" id="photoDrop">
+                <div id="photoEmpty">
+                    <span class="co-camera">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/></svg>
+                    </span>
+                    <p class="co-drop-title">Foto bukti penerimaan</p>
+                </div>
+
+                <figure id="photoPreview" hidden>
+                    <img id="photoImage" alt="Pratinjau foto bukti penerimaan">
+                    <figcaption id="photoInfo"></figcaption>
+                </figure>
+
+                <button type="button" class="co-btn is-outline" id="photoButton" aria-describedby="photoHelp photoError">Pilih Foto</button>
+                <input type="file" id="photoInput" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" aria-label="Foto bukti penerimaan" hidden>
+                <p class="co-help" id="photoHelp">JPG, JPEG, PNG, atau WebP. Maksimal 5 MB.</p>
+            </div>
+
+            <p class="co-error" id="photoError" role="alert"></p>
+
+            <button type="submit" class="co-btn is-block" id="sendButton">Kirim Bukti</button>
+        </form>
+
+    </main>
+
+<footer class="footer">
+
+    <div class="footer-container">
+
+        <!-- Logo -->
+        <div class="footer-brand">
+            <img src="images/logo sweetii.png" alt="Sweetiis">
+
+            <p>Follow and contact us on:</p>
+
+    <div class="social-icons">
+    <a href="mailto:sweetiisstmk@gmail.com">
+        <img src="images/gmail.png" alt="Email">
+    </a>
+
+    <a href="https://wa.me/6282325337253">
+        <img src="images/wa.png" alt="WhatsApp">
+    </a>
+
+    <a href="https://www.instagram.com/sweetiis.tmk?avpt=ZDVpc2J2ZXk0MW1h" target="_blank" rel="noopener noreferrer">
+        <img src="images/Instagram.png" alt="Instagram">
+    </a>
+    </div>
+
+</div>
+
+        <!-- Navigation -->
+        <div class="footer-nav">
+            <h3>OUR SWEETIIS NAVIGATION</h3>
+
+            <div class="nav-links">
+
+                <div>
+                    <a href="index.html">HOME</a>
+                    <a href="about.html">ABOUT US</a>
+                    <a href="products.html">PRODUCTS</a>
+                </div>
+
+                <div>
+                    <a href="contact-us.html#location">LOCATION</a>
+                    <a href="contact-us.html">CONTACT US</a>
+                    <a href="profile.html">PROFILE</a>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Contact -->
+        <div class="footer-contact">
+
+    <h3>CONTACTS</h3>
+
+    <p>
+        <i class="fa-solid fa-location-dot"></i>
+        Address : Jalan Seroja, Timika
+    </p>
+
+    <p>
+        <i class="fa-solid fa-envelope"></i>
+        Email : sweetiisstmk@gmail.com
+    </p>
+
+    <div class="phone-box">
+
+    <div class="phone-content">
+
+        <i class="fa-solid fa-phone"></i>
+
+        <div class="phone-text">
+            <p>Contact this number:</p>
+            <strong>+62 823 - 2533 - 7253</strong>
+        </div>
+
+    </div>
+
+</div>
+
+</div>
+
+    </div>
+
+    <div class="footer-bottom">
+        © 2024 Sweetiis. Premium Taste from us.
+    </div>
+
+</footer>
+
+    <script src="toast.js?v=3"></script>
+    <script src="products-data.js"></script>
+    <script src="sweetiis-store.js?v=2"></script>
+    <script src="customer-session.js"></script>
+    <script src="receipt-store.js"></script>
+    <script src="customer-orders.js"></script>
+</body>
+</html>

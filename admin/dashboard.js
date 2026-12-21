@@ -20,7 +20,7 @@
             ["Total Pendapatan", A.formatRupiah(s.revenue), s.verifiedOrders + " pesanan terverifikasi", "is-maroon"],
             ["Total Pesanan", A.formatNumber(s.totalOrders), "Semua pesanan tersimpan", ""],
             ["Menunggu Pembayaran", A.formatNumber(s.waitingPayment), "Pembayaran ditolak / belum ada", "is-danger"],
-            ["Menunggu Verifikasi", A.formatNumber(s.pendingVerification), "Bukti bayar perlu dicek", "is-warn"],
+            ["Menunggu Verifikasi", A.formatNumber(s.pendingVerification), "Pembayaran belum terverifikasi", "is-warn"],
             ["Sedang Diproses", A.formatNumber(s.processing + s.shipped), s.shipped + " di antaranya dikirim", ""],
             ["Selesai", A.formatNumber(s.completed), "Pesanan diterima", "is-ok"]
         ];

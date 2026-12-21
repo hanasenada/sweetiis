@@ -12,16 +12,16 @@
     var $ = function (id) { return document.getElementById(id); };
 
     var PAGE_STEP = 15;
-    var state = { search: "", status: "all", payment: "all", from: "", to: "", limit: PAGE_STEP };
+    var state = { search: "", status: "all", payment: "all", receipt: "all", from: "", to: "", limit: PAGE_STEP };
 
     function renderStats(orders) {
         var s = Store.summarize(orders);
         var cards = [
             ["Total Pesanan", s.totalOrders, "Semua pesanan tersimpan", ""],
-            ["Menunggu Verifikasi", s.pendingVerification, "Bukti bayar perlu dicek", "is-warn"],
+            ["Menunggu Verifikasi", s.pendingVerification, "Pembayaran belum terverifikasi", "is-warn"],
             ["Menunggu Pembayaran", s.waitingPayment, "Pembayaran ditolak / belum ada", "is-danger"],
             ["Diproses", s.processing, "Pembayaran terverifikasi", "is-maroon"],
-            ["Dikirim", s.shipped, "Dalam pengiriman", ""],
+            ["Dikirim", s.shipped, s.pendingReceipts ? s.pendingReceipts + " bukti penerimaan perlu dicek" : "Dalam pengiriman", ""],
             ["Selesai", s.completed, "Pesanan diterima", "is-ok"]
         ];
         $("orderStats").innerHTML = cards.map(function (c) {
@@ -39,6 +39,8 @@
             }
             if (state.status !== "all" && o.status !== state.status) return false;
             if (state.payment !== "all" && o.payment.status !== state.payment) return false;
+            var receipt = Store.latestReceipt(o);
+            if (state.receipt !== "all" && (!receipt || receipt.status !== state.receipt)) return false;
             var day = A.dateKey(o.createdAt);
             if (state.from && day < state.from) return false;
             if (state.to && day > state.to) return false;
@@ -55,7 +57,7 @@
             $("orderTableBody").innerHTML = '<tr><td colspan="7" class="ad-empty"><strong>' +
                 (orders.length ? "Tidak ada pesanan yang cocok dengan filter" : "Belum ada pesanan") + "</strong>" +
                 (orders.length ? "Ubah kata kunci atau filter." :
-                    "Pesanan akan muncul setelah Customer menyelesaikan checkout (menekan “Saya Sudah Bayar”).") +
+                    "Pesanan akan muncul setelah Customer menyelesaikan checkout (menekan “Simulasikan Pembayaran Berhasil”).") +
                 "</td></tr>";
             $("orderShowing").textContent = "";
             $("orderMore").hidden = true;
@@ -65,6 +67,7 @@
         var shown = list.slice(0, state.limit);
         $("orderTableBody").innerHTML = shown.map(function (o) {
             var items = o.items.reduce(function (n, i) { return n + i.qty; }, 0);
+            var receipt = Store.latestReceipt(o);
             var url = "order-detail.html?id=" + encodeURIComponent(o.id);
             return "<tr>" +
                 '<td class="is-nowrap"><a class="ad-link" href="' + url + '">' + A.escapeHtml(o.id) + "</a>" +
@@ -75,8 +78,9 @@
                 '<td class="is-num ad-cell-main">' + A.formatRupiah(o.total) + "</td>" +
                 '<td class="is-nowrap">' + A.paymentBadge(o.payment.status, o.status) +
                     '<span class="ad-cell-sub">' + A.escapeHtml(o.payment.method || "-") +
-                    (o.payment.proof ? " · ada bukti" : " · tanpa bukti") + "</span></td>" +
-                "<td>" + A.orderBadge(o.status) + "</td>" +
+                    (o.payment.proof ? " · ada bukti" : "") + "</span></td>" +
+                "<td>" + A.orderBadge(o.status) +
+                    (receipt ? '<span class="ad-cell-sub">Bukti: ' + A.escapeHtml(Store.RECEIPT_STATUS[receipt.status]) + "</span>" : "") + "</td>" +
                 '<td><a class="pr-btn-primary ad-btn-sm" href="' + url + '">Detail</a></td>' +
             "</tr>";
         }).join("");
@@ -85,7 +89,7 @@
     }
 
     $("orderSearch").addEventListener("input", function () { state.search = this.value.trim(); state.limit = PAGE_STEP; render(); });
-    [["orderStatus", "status"], ["paymentStatus", "payment"], ["orderFrom", "from"], ["orderTo", "to"]].forEach(function (pair) {
+    [["orderStatus", "status"], ["paymentStatus", "payment"], ["receiptStatus", "receipt"], ["orderFrom", "from"], ["orderTo", "to"]].forEach(function (pair) {
         $(pair[0]).addEventListener("change", function () { state[pair[1]] = this.value; state.limit = PAGE_STEP; render(); });
     });
     $("orderMore").addEventListener("click", function () { state.limit += PAGE_STEP; render(); });

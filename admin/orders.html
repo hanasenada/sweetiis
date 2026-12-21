@@ -55,6 +55,12 @@
                         <option value="Verified">Terverifikasi</option>
                         <option value="Rejected">Ditolak</option>
                     </select>
+                    <select class="ad-select" id="receiptStatus" aria-label="Filter bukti penerimaan">
+                        <option value="all">Semua bukti penerimaan</option>
+                        <option value="Pending">Bukti menunggu verifikasi</option>
+                        <option value="Approved">Bukti disetujui</option>
+                        <option value="Rejected">Bukti ditolak</option>
+                    </select>
                     <div class="ad-range">
                         <span class="ad-toolbar-label">Dari</span>
                         <input type="date" class="ad-input-date" id="orderFrom" aria-label="Dari tanggal">
@@ -88,8 +94,8 @@
     </div>
 
     <script src="../products-data.js"></script>
-    <script src="../sweetiis-store.js"></script>
-    <script src="admin-shell.js"></script>
-    <script src="orders.js"></script>
+    <script src="../sweetiis-store.js?v=2"></script>
+    <script src="admin-shell.js?v=2"></script>
+    <script src="orders.js?v=2"></script>
 </body>
 </html>

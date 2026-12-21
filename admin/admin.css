@@ -603,6 +603,18 @@ button:disabled.pr-btn-outline {
     border-radius: 8px;
 }
 
+/* ---------- Bukti penerimaan ---------- */
+
+.ad-proof-thumb[hidden] {
+    display: none;
+}
+
+.ad-receipt + .ad-receipt {
+    margin-top: 18px;
+    padding-top: 18px;
+    border-top: 1px solid #ececec;
+}
+
 /* ---------- Grafik batang ---------- */
 
 .ad-chart {

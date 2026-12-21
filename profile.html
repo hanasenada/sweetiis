@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Profil Saya - Sweetiis</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;700&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="profile.css">
+</head>
+<body class="profile-page">
+
+    <nav>
+        <div class="logo">
+            <img src="images/logo sweetii.png" alt="Sweetiis Logo">
+        </div>
+
+        <ul>
+            <li><a href="index.html">Home</a></li>
+            <li><a href="about.html">About Us</a></li>
+            <li><a href="products.html">Products</a></li>
+            <li><a href="contact-us.html">Contact Us</a></li>
+        </ul>
+
+        <div class="icons">
+            <a href="products.html" aria-label="Cari produk">
+                <img class="search-icon" src="images/search.png" alt="">
+            </a>
+            <a href="cart.html" aria-label="Keranjang">
+                <img class="cart-icon" src="images/cart.png" alt="">
+            </a>
+            <a href="profile.html" aria-label="Profil saya" aria-current="page">
+                <img class="profile-icon" src="images/person-circle 2.png" alt="">
+            </a>
+        </div>
+    </nav>
+
+    <main class="profile-main">
+
+        <!-- Tampil selama data Customer belum tersedia (lihat profile.js) -->
+        <div class="profile-notice" id="profileNotice" role="status" hidden>
+            <p>Data akun belum tersedia.</p>
+            <a href="signin.html">Masuk</a>
+        </div>
+
+        <!-- Kartu profil -->
+        <section class="profile-header" aria-labelledby="profileName">
+            <div class="profile-avatar">
+                <span id="profileInitials" aria-hidden="true"></span>
+                <button type="button" class="profile-avatar-edit" data-unavailable="Ubah foto profil" aria-label="Ubah foto profil">
+                    <img src="images/profile/edit-avatar.svg" alt="">
+                </button>
+            </div>
+
+            <h1 id="profileName">Pelanggan Sweetiis</h1>
+
+            <!-- Tampil hanya jika data loyalitas tersedia (lihat profile.js) -->
+            <p class="profile-badge" id="profileBadge" hidden>
+                <img src="images/profile/badge-check.svg" alt="">
+                Pelanggan Setia
+            </p>
+        </section>
+
+        <!-- Informasi pribadi -->
+        <section class="profile-section" aria-labelledby="infoTitle">
+            <h2 id="infoTitle">Informasi Pribadi</h2>
+
+            <dl class="profile-info">
+                <div class="profile-info-card">
+                    <img src="images/profile/email.svg" alt="">
+                    <div>
+                        <dt>Email</dt>
+                        <dd id="profileEmail">Belum tersedia</dd>
+                    </div>
+                </div>
+
+                <div class="profile-info-card">
+                    <img src="images/profile/phone.svg" alt="">
+                    <div>
+                        <dt>No. Tlpn</dt>
+                        <dd id="profilePhone">Belum tersedia</dd>
+                    </div>
+                </div>
+
+                <!-- Belum ada kolom jenis kelamin pada tabel customer -->
+                <div class="profile-info-card">
+                    <img src="images/profile/gender.svg" alt="">
+                    <div>
+                        <dt>Jenis Kelamin</dt>
+                        <dd>Belum tersedia</dd>
+                    </div>
+                </div>
+            </dl>
+        </section>
+
+        <!-- Alamat -->
+        <section class="profile-section" aria-labelledby="addressTitle">
+            <div class="profile-section-head">
+                <h2 id="addressTitle">Alamat Saya</h2>
+                <button type="button" class="profile-link" data-unavailable="Daftar alamat">Lihat Semua</button>
+            </div>
+
+            <div class="profile-address">
+                <div class="profile-address-head">
+                    <img src="images/profile/home.svg" alt="">
+                    <h3>Rumah Utama</h3>
+                    <span class="profile-tag" id="profileAddressTag" hidden>Utama</span>
+                    <button type="button" class="profile-address-edit" data-unavailable="Ubah alamat" aria-label="Ubah alamat">
+                        <img src="images/profile/location.svg" alt="">
+                        Ubah
+                    </button>
+                </div>
+                <p id="profileAddress">Alamat belum tersedia</p>
+            </div>
+        </section>
+
+        <!-- Pengaturan akun -->
+        <section class="profile-section" aria-labelledby="settingsTitle">
+            <h2 id="settingsTitle">Pengaturan Akun</h2>
+
+            <ul class="profile-menu">
+                <li>
+                    <a href="order-status.html">
+                        <span class="profile-menu-icon"><img src="images/profile/orders.svg" alt=""></span>
+                        Riwayat Pesanan
+                        <img class="profile-chevron" src="images/profile/chevron.svg" alt="">
+                    </a>
+                </li>
+                <li>
+                    <button type="button" data-unavailable="Voucher Saya">
+                        <span class="profile-menu-icon"><img src="images/profile/voucher.svg" alt=""></span>
+                        Voucher Saya
+                        <img class="profile-chevron" src="images/profile/chevron.svg" alt="">
+                    </button>
+                </li>
+                <li>
+                    <a href="contact-us.html">
+                        <span class="profile-menu-icon"><img src="images/profile/help.svg" alt=""></span>
+                        Pusat Bantuan
+                        <img class="profile-chevron" src="images/profile/chevron.svg" alt="">
+                    </a>
+                </li>
+                <li>
+                    <!-- Mengakhiri sesi Customer (lihat profile.js) -->
+                    <a class="profile-logout" href="signin.html">
+                        <span class="profile-menu-icon"><img src="images/profile/logout.svg" alt=""></span>
+                        Keluar
+                        <img class="profile-chevron" src="images/profile/chevron-red.svg" alt="">
+                    </a>
+                </li>
+            </ul>
+        </section>
+
+    </main>
+
+    <script src="toast.js?v=3"></script>
+    <script src="customer-session.js"></script>
+    <script src="profile.js?v=2"></script>
+</body>
+</html>
