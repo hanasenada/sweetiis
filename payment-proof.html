@@ -38,9 +38,22 @@
             <a href="cart.html" aria-label="Keranjang">
                 <img class="cart-icon" src="images/cart.png" alt="">
             </a>
-            <a href="profile.html" aria-label="Profil saya">
-                <img class="profile-icon" src="images/person-circle 2.png" alt="">
-            </a>
+            <details class="profile-dropdown">
+                <summary aria-label="Menu profil">
+                    <img class="profile-icon" src="images/person-circle 2.png" alt="">
+                </summary>
+
+                <div class="profile-dropdown-menu">
+                    <a href="pelanggan-profile.html">
+                        <i class="fa-regular fa-user"></i>
+                        Profile
+                    </a>
+                    <a href="signin.html" class="logout-link">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                        Log Out
+                    </a>
+                </div>
+            </details>
         </div>
     </nav>
 
@@ -222,5 +235,6 @@
     <script src="payment-info.js?v=2"></script>
     <script src="payment-proof.js"></script>
 <script src="cart-badge.js"></script>
+<script src="profile-dropdown.js"></script>
 </body>
 </html>

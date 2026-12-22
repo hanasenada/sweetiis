@@ -1,0 +1,588 @@
+/* =========================================================
+   PROFILE PELANGGAN (pelanggan-profile.html)
+   Semua class memakai awalan "customer-".
+========================================================= */
+
+.customer-profile-page {
+    background: #FFF9FA;
+    color: #40252B;
+}
+
+.customer-container {
+    width: 88%;
+    max-width: 1100px;
+    margin: 40px auto 90px;
+}
+
+/* ---------- Kartu profil ---------- */
+.customer-hero-card {
+    position: relative;
+    overflow: hidden;
+
+    padding: 48px 40px 40px;
+    margin-bottom: 44px;
+
+    text-align: center;
+    background: linear-gradient(135deg, #F6E3EB 0%, #E9C6D5 100%);
+    border-radius: 28px;
+    box-shadow: 0 10px 30px rgba(140, 29, 45, 0.10);
+}
+
+/* Lingkaran dekoratif di latar */
+.customer-hero-card::before,
+.customer-hero-card::after {
+    content: "";
+    position: absolute;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.35);
+    pointer-events: none;
+}
+
+.customer-hero-card::before {
+    width: 260px;
+    height: 260px;
+    top: -110px;
+    right: -60px;
+}
+
+.customer-hero-card::after {
+    width: 180px;
+    height: 180px;
+    bottom: -90px;
+    left: -40px;
+}
+
+.customer-hero-star {
+    position: absolute;
+    width: 46px;
+    opacity: 0.55;
+    pointer-events: none;
+}
+
+.customer-hero-star-left {
+    top: 34px;
+    left: 12%;
+}
+
+.customer-hero-star-right {
+    bottom: 40px;
+    right: 13%;
+    width: 64px;
+}
+
+.customer-avatar {
+    position: relative;
+    z-index: 1;
+
+    width: 120px;
+    height: 120px;
+    margin: 0 auto 18px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    background: #FFFFFF;
+    border-radius: 50%;
+    box-shadow:
+        0 0 0 6px rgba(255, 255, 255, 0.6),
+        0 8px 20px rgba(140, 29, 45, 0.18);
+}
+
+.customer-initials {
+    color: #8C1D2D;
+    font-size: 40px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.customer-edit-avatar {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+
+    width: 36px;
+    height: 36px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    color: #FFFFFF;
+    font-size: 14px;
+    text-decoration: none;
+
+    background: #8C1D2D;
+    border: 3px solid #FFFFFF;
+    border-radius: 50%;
+
+    transition: background 0.2s, transform 0.2s;
+}
+
+.customer-edit-avatar:hover {
+    background: #A62A3D;
+    transform: scale(1.08);
+}
+
+.customer-name {
+    position: relative;
+    z-index: 1;
+
+    margin-bottom: 10px;
+
+    color: #7A1F2A;
+    font-size: 30px;
+    font-weight: 700;
+}
+
+.customer-badge {
+    position: relative;
+    z-index: 1;
+
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+
+    padding: 7px 18px;
+
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 600;
+
+    background: #8C1D2D;
+    border-radius: 999px;
+    box-shadow: 0 4px 10px rgba(140, 29, 45, 0.25);
+}
+
+.customer-badge i {
+    color: #F6C453;
+    font-size: 12px;
+}
+
+/* ---------- Judul bagian ---------- */
+.customer-section {
+    margin-bottom: 40px;
+}
+
+.customer-section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+}
+
+.customer-section-title {
+    position: relative;
+
+    margin-bottom: 18px;
+    padding-left: 14px;
+
+    color: #8C1D2D;
+    font-size: 21px;
+    font-weight: 700;
+}
+
+/* Garis kecil di kiri judul */
+.customer-section-title::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 15%;
+
+    width: 4px;
+    height: 70%;
+
+    background: #8C1D2D;
+    border-radius: 4px;
+}
+
+.customer-link-all {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+
+    color: #8C1D2D;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.customer-link-all i {
+    font-size: 11px;
+    transition: transform 0.2s;
+}
+
+.customer-link-all:hover i {
+    transform: translateX(3px);
+}
+
+/* ---------- Kartu umum ---------- */
+.customer-info-box,
+.customer-address-card,
+.customer-settings-card {
+    background: #FFFFFF;
+    border: 1px solid #F0DCE3;
+    border-radius: 18px;
+    box-shadow: 0 4px 14px rgba(140, 29, 45, 0.05);
+}
+
+/* ---------- Informasi pribadi ---------- */
+.customer-info-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.customer-info-box {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+
+    padding: 22px;
+
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.customer-info-box:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 24px rgba(140, 29, 45, 0.10);
+}
+
+.customer-info-icon,
+.customer-menu-icon,
+.customer-address-icon {
+    flex-shrink: 0;
+
+    width: 46px;
+    height: 46px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    color: #8C1D2D;
+    font-size: 18px;
+
+    background: #F7E8ED;
+    border-radius: 14px;
+}
+
+.customer-info-content {
+    min-width: 0;
+}
+
+.customer-info-label {
+    display: block;
+
+    color: #A08890;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.3px;
+}
+
+.customer-info-value {
+    margin-top: 4px;
+
+    color: #40252B;
+    font-size: 15px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+/* ---------- Alamat ---------- */
+.customer-address-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 18px;
+
+    padding: 24px;
+}
+
+.customer-address-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.customer-address-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+
+    margin-bottom: 8px;
+}
+
+.customer-address-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+
+    color: #40252B;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.customer-utama-badge {
+    padding: 3px 10px;
+
+    color: #8C1D2D;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+
+    background: #F7E8ED;
+    border: 1px solid #E9C6D5;
+    border-radius: 999px;
+}
+
+.customer-edit-address {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+
+    padding: 7px 14px;
+
+    color: #8C1D2D;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+
+    border: 1px solid #E3C3CF;
+    border-radius: 999px;
+
+    transition: background 0.2s, color 0.2s;
+}
+
+.customer-edit-address:hover {
+    color: #FFFFFF;
+    background: #8C1D2D;
+    border-color: #8C1D2D;
+}
+
+.customer-address-text {
+    max-width: 620px;
+
+    color: #6B5A5F;
+    font-size: 14px;
+    line-height: 1.8;
+}
+
+/* ---------- Pengaturan akun ---------- */
+.customer-settings-card {
+    overflow: hidden;
+}
+
+.customer-menu-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    padding: 16px 24px;
+
+    color: #40252B;
+    text-decoration: none;
+
+    border-bottom: 1px solid #F5E6EB;
+
+    transition: background 0.2s;
+}
+
+.customer-menu-item:last-child {
+    border-bottom: none;
+}
+
+.customer-menu-item:hover {
+    background: #FDF4F7;
+}
+
+.customer-menu-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.customer-menu-icon {
+    width: 42px;
+    height: 42px;
+    font-size: 16px;
+}
+
+.customer-menu-arrow {
+    color: #C7A3B0;
+    font-size: 13px;
+    transition: transform 0.2s, color 0.2s;
+}
+
+.customer-menu-item:hover .customer-menu-arrow {
+    color: #8C1D2D;
+    transform: translateX(4px);
+}
+
+.customer-logout-item,
+.customer-logout-item .customer-menu-arrow {
+    color: #B3261E;
+}
+
+.customer-logout-item .customer-menu-icon {
+    color: #B3261E;
+    background: #FDECEC;
+}
+
+.customer-logout-item:hover {
+    background: #FFF5F5;
+}
+
+/* ---------- Fokus keyboard ---------- */
+.customer-profile-page a:focus-visible {
+    outline: 3px solid #8C1D2D;
+    outline-offset: 2px;
+}
+
+.customer-menu-item:focus-visible {
+    outline-offset: -3px;
+}
+
+/* ---------- Responsif ---------- */
+@media (max-width: 900px) {
+    .customer-info-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .customer-info-box:last-child {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 640px) {
+    .customer-container {
+        width: 92%;
+        margin-top: 24px;
+    }
+
+    .customer-hero-card {
+        padding: 36px 20px 32px;
+        border-radius: 22px;
+    }
+
+    .customer-hero-star {
+        display: none;
+    }
+
+    .customer-avatar {
+        width: 100px;
+        height: 100px;
+    }
+
+    .customer-initials {
+        font-size: 34px;
+    }
+
+    .customer-name {
+        font-size: 24px;
+    }
+
+    .customer-info-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+    }
+
+    .customer-info-box {
+        padding: 18px;
+    }
+
+    .customer-address-card {
+        padding: 18px;
+        gap: 14px;
+    }
+
+    .customer-address-icon {
+        display: none;
+    }
+
+    .customer-address-top {
+        align-items: flex-start;
+    }
+
+    .customer-address-text {
+        font-size: 13px;
+    }
+
+    .customer-menu-item {
+        padding: 14px 16px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .customer-profile-page * {
+        transition: none !important;
+    }
+}
+
+/* Formulir alamat */
+.customer-profile-page [hidden] { display: none !important; }
+
+.customer-address-form textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    border: 1px solid #E7D1DF;
+    border-radius: 10px;
+    font: inherit;
+    resize: vertical;
+}
+
+.customer-address-form button {
+    margin: 8px 8px 0 0;
+    padding: 8px 20px;
+    border: 1px solid #8C1D2D;
+    border-radius: 20px;
+    background: #8C1D2D;
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+}
+
+.customer-address-form button.is-outline {
+    background: transparent;
+    color: #8C1D2D;
+}
+
+.customer-address-error {
+    margin: 4px 0 0;
+    color: #B3261E;
+    font-size: 13px;
+}
+
+/* Foto profil */
+.customer-photo {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+button.customer-edit-avatar {
+    padding: 0;
+    cursor: pointer;
+}
+
+.customer-photo-remove {
+    position: relative;
+    z-index: 1;
+
+    display: block;
+    margin: -6px auto 8px;
+
+    border: 0;
+    background: none;
+    color: #8C1D2D;
+    font: inherit;
+    font-size: 13px;
+    text-decoration: underline;
+    cursor: pointer;
+}

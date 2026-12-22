@@ -58,10 +58,22 @@
              src="images/cart.png">
     </a>
 
-    <a href="profile.html">
-        <img class="profile-icon"
-             src="images/person-circle 2.png">
-    </a>
+    <details class="profile-dropdown">
+        <summary aria-label="Menu profil">
+            <img class="profile-icon" src="images/person-circle 2.png" alt="">
+        </summary>
+
+        <div class="profile-dropdown-menu">
+            <a href="pelanggan-profile.html">
+                <i class="fa-regular fa-user"></i>
+                Profile
+            </a>
+            <a href="signin.html" class="logout-link">
+                <i class="fa-solid fa-right-from-bracket"></i>
+                Log Out
+            </a>
+        </div>
+    </details>
 
 </div>
 
@@ -174,6 +186,11 @@
     <div class="summary-row">
         <span>Ongkos Kirim</span>
         <span id="shippingCost">-</span>
+    </div>
+
+    <div class="summary-row" id="shippingFeeRow" hidden>
+        <span>Ongkir</span>
+        <span id="shippingFee"></span>
     </div>
 
     <div class="summary-row total-price">
@@ -353,6 +370,7 @@
 
 </footer>
 
+<script src="shipping-area.js"></script>
 <script>
 
 // Data pengiriman hanya boleh dilihat Customer yang mengisinya
@@ -373,6 +391,8 @@ function protectShipping(){
     SHIPPING_FIELDS.forEach(field=>{ field.value = ""; });
 
     SweetiisCustomer.clearCheckout();
+
+    SweetiisShipping.render();
 }
 
 // Validasi nama, nomor HP, dan alamat (aturan di customer-account.js)
@@ -405,6 +425,17 @@ function shippingValid(){
             firstInvalid = document.getElementById(id);
         }
     });
+
+    // Distrik & kelurahan (shipping-area.js)
+    let areaError = SweetiisShipping.error();
+
+    document.getElementById("shippingAreaError").textContent = areaError;
+
+    if(areaError && !firstInvalid){
+        firstInvalid = document.getElementById(
+            document.getElementById("district").value ? "village" : "district"
+        );
+    }
 
     if(firstInvalid){ firstInvalid.focus(); }
 
@@ -1466,5 +1497,6 @@ window.addEventListener(SweetiisCustomer.EVENT, function(){ refreshPreview(); })
 </script>
 <script src="cart-badge.js"></script>
 
+<script src="profile-dropdown.js"></script>
 </body>
 </html>

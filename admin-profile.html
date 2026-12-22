@@ -1,32 +1,38 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
+    <!-- Hanya bisa dibuka setelah login Admin -->
+    <script src="admin-auth.js?v=3" data-admin-guard></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Profil Admin - Sweetiis</title>
-
-    <link rel="stylesheet" href="style.css">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
     <link rel="stylesheet"
         href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <link rel="stylesheet" href="admin-profile.css">
 </head>
 <body class="admin-profile-page">
 
     <header class="admin-topbar">
         <div class="admin-topbar-container">
+            <a href="admin/index.html" class="admin-topbar-logo">
+                <img src="images/logo sweetii.png" alt="Sweetiis">
+            </a>
+
             <div class="admin-search-box">
                 <i class="fa-solid fa-magnifying-glass"></i>
-                <input type="text" placeholder="Search reports...">
+                <input type="text" placeholder="Search reports..." aria-label="Cari laporan">
             </div>
 
             <div class="admin-topbar-icons">
-                <a href="#" class="admin-icon-btn admin-notif-btn" title="Notifikasi">
+                <a href="#" class="admin-icon-btn admin-notif-btn" title="Notifikasi" aria-label="Notifikasi">
                     <i class="fa-regular fa-bell"></i>
                 </a>
-                <a href="#" class="admin-icon-btn" title="Bantuan">
+                <a href="#" class="admin-icon-btn" title="Bantuan" aria-label="Bantuan">
                     <i class="fa-regular fa-circle-question"></i>
                 </a>
             </div>
@@ -35,120 +41,87 @@
 
     <main class="admin-container">
 
+        <!-- Kartu profil toko -->
         <section class="admin-card admin-profile-card">
-            <div class="admin-avatar">
-                <img src="images/logo sweetii.png" alt="Sweetiis Logo">
-                <span class="admin-verified-badge">
-                    <i class="fa-solid fa-check"></i>
-                </span>
-            </div>
+            <div class="admin-profile-cover"></div>
 
-            <div class="admin-profile-info">
-                <h1>Sweetiis</h1>
-                <span class="admin-role-badge">Admin/Penjual</span>
+            <div class="admin-profile-body">
+                <div class="admin-avatar">
+                    <img src="images/logo sweetii.png" alt="Sweetiis Logo">
+                    <span class="admin-verified-badge" title="Toko terverifikasi">
+                        <i class="fa-solid fa-check"></i>
+                    </span>
+                </div>
+
+                <div class="admin-profile-info">
+                    <h1>Sweetiis</h1>
+                    <span class="admin-role-badge">
+                        <i class="fa-solid fa-store"></i>
+                        Admin/Penjual
+                    </span>
+                </div>
             </div>
         </section>
 
+        <!-- Statistik -->
         <section class="admin-stats-grid">
             <div class="admin-card admin-stat-card">
-                <h2 class="admin-stat-number">12</h2>
-                <p class="admin-stat-label">Pesanan Baru</p>
+                <div class="admin-stat-icon">
+                    <i class="fa-solid fa-cart-shopping"></i>
+                </div>
+                <div>
+                    <h2 class="admin-stat-number" id="statNewOrders">0</h2>
+                    <p class="admin-stat-label">Pesanan Baru</p>
+                </div>
             </div>
 
             <div class="admin-card admin-stat-card">
-                <h2 class="admin-stat-number">48</h2>
-                <p class="admin-stat-label">Produk Aktif</p>
+                <div class="admin-stat-icon">
+                    <i class="fa-solid fa-box-open"></i>
+                </div>
+                <div>
+                    <h2 class="admin-stat-number" id="statActiveProducts">0</h2>
+                    <p class="admin-stat-label">Produk Aktif</p>
+                </div>
             </div>
 
             <div class="admin-card admin-stat-card">
-                <h2 class="admin-stat-number">
-                    4.9 <i class="fa-solid fa-star admin-star-icon"></i>
-                </h2>
-                <p class="admin-stat-label">Rating Toko</p>
-            </div>
-        </section>
-
-        <section class="admin-section">
-            <h3 class="admin-section-title">Informasi Toko</h3>
-
-            <div class="admin-card admin-info-card">
-                <div class="admin-info-item">
-                    <div class="admin-info-icon">
-                        <i class="fa-regular fa-envelope"></i>
-                    </div>
-                    <div>
-                        <span class="admin-info-label">EMAIL BISNIS</span>
-                        <p class="admin-info-value">sweetiiss.tmk@gmail.com</p>
-                    </div>
+                <div class="admin-stat-icon admin-stat-icon-gold">
+                    <i class="fa-solid fa-circle-check"></i>
                 </div>
-
-                <div class="admin-info-item">
-                    <div class="admin-info-icon">
-                        <i class="fa-solid fa-phone"></i>
-                    </div>
-                    <div>
-                        <span class="admin-info-label">NOMOR TELEPON</span>
-                        <p class="admin-info-value">+62 812-3456-7890</p>
-                    </div>
-                </div>
-
-                <div class="admin-info-item">
-                    <div class="admin-info-icon">
-                        <i class="fa-solid fa-location-dot"></i>
-                    </div>
-                    <div>
-                        <span class="admin-info-label">ALAMAT TOKO</span>
-                        <p class="admin-info-value">Jalan Seroja belakang hotel grand tembaga, Timika, Papua, Indonesia 99910</p>
-                    </div>
+                <div>
+                    <h2 class="admin-stat-number" id="statCompleted">0</h2>
+                    <p class="admin-stat-label">Pesanan Selesai</p>
                 </div>
             </div>
         </section>
 
-        <section class="admin-section">
-            <h3 class="admin-section-title">Pengelolaan Bisnis</h3>
+        <div class="admin-columns">
 
-            <div class="admin-card admin-menu-card">
-                <a href="dashboard-admin.html" class="admin-menu-item">
-                    <div class="admin-menu-left">
-                        <div class="admin-menu-icon">
-                            <i class="fa-solid fa-box-archive"></i>
-                        </div>
-                        <span>Dashboard Admin</span>
-                    </div>
-                    <i class="fa-solid fa-chevron-right admin-menu-arrow"></i>
-                </a>
+            <!-- Informasi toko -->
+            <section class="admin-section">
+                <h3 class="admin-section-title">Informasi Toko</h3>
 
-                <a href="products.html" class="admin-menu-item">
-                    <div class="admin-menu-left">
-                        <div class="admin-menu-icon">
-                            <i class="fa-solid fa-bag-shopping"></i>
+                <div class="admin-card admin-info-card">
+                    <div class="admin-info-item">
+                        <div class="admin-info-icon">
+                            <i class="fa-regular fa-envelope"></i>
                         </div>
-                        <span>Products</span>
+                        <div>
+                            <span class="admin-info-label">EMAIL BISNIS</span>
+                            <p class="admin-info-value">sweetiiss.tmk@gmail.com</p>
+                        </div>
                     </div>
-                    <i class="fa-solid fa-chevron-right admin-menu-arrow"></i>
-                </a>
 
-                <a href="order-payments.html" class="admin-menu-item">
-                    <div class="admin-menu-left">
-                        <div class="admin-menu-icon">
-                            <i class="fa-solid fa-chart-line"></i>
+                    <div class="admin-info-item">
+                        <div class="admin-info-icon">
+                            <i class="fa-solid fa-phone"></i>
                         </div>
-                        <span>Order &amp; Payments</span>
-                    </div>
-                    <i class="fa-solid fa-chevron-right admin-menu-arrow"></i>
-                </a>
-
-                <a href="reports.html" class="admin-menu-item">
-                    <div class="admin-menu-left">
-                        <div class="admin-menu-icon">
-                            <i class="fa-solid fa-store"></i>
+                        <div>
+                            <span class="admin-info-label">NOMOR TELEPON</span>
+                            <p class="admin-info-value">+62 812-3456-7890</p>
                         </div>
-                        <span>Reports</span>
                     </div>
-                    <i class="fa-solid fa-chevron-right admin-menu-arrow"></i>
-                </a>
-            </div>
-        </section>
 
         <section class="admin-section">
 
@@ -160,11 +133,72 @@
                         </div>
                         <span>Logout</span>
                     </div>
-                </a>
-            </div>
-        </section>
+                </div>
+            </section>
+
+            <!-- Pengelolaan bisnis -->
+            <section class="admin-section">
+                <h3 class="admin-section-title">Pengelolaan Bisnis</h3>
+
+                <div class="admin-card admin-menu-card">
+                    <a href="admin/index.html" class="admin-menu-item">
+                        <div class="admin-menu-left">
+                            <div class="admin-menu-icon">
+                                <i class="fa-solid fa-gauge-high"></i>
+                            </div>
+                            <span>Dashboard Admin</span>
+                        </div>
+                        <i class="fa-solid fa-chevron-right admin-menu-arrow"></i>
+                    </a>
+
+                    <a href="admin/products.html" class="admin-menu-item">
+                        <div class="admin-menu-left">
+                            <div class="admin-menu-icon">
+                                <i class="fa-solid fa-bag-shopping"></i>
+                            </div>
+                            <span>Products</span>
+                        </div>
+                        <i class="fa-solid fa-chevron-right admin-menu-arrow"></i>
+                    </a>
+
+                    <a href="admin/orders.html" class="admin-menu-item">
+                        <div class="admin-menu-left">
+                            <div class="admin-menu-icon">
+                                <i class="fa-solid fa-receipt"></i>
+                            </div>
+                            <span>Order &amp; Payments</span>
+                        </div>
+                        <i class="fa-solid fa-chevron-right admin-menu-arrow"></i>
+                    </a>
+
+                    <a href="admin/reports.html" class="admin-menu-item">
+                        <div class="admin-menu-left">
+                            <div class="admin-menu-icon">
+                                <i class="fa-solid fa-chart-line"></i>
+                            </div>
+                            <span>Reports</span>
+                        </div>
+                        <i class="fa-solid fa-chevron-right admin-menu-arrow"></i>
+                    </a>
+
+                    <a href="index.html" class="admin-menu-item admin-logout-item">
+                        <div class="admin-menu-left">
+                            <div class="admin-menu-icon admin-logout-icon">
+                                <i class="fa-solid fa-arrow-left"></i>
+                            </div>
+                            <span>Back to website</span>
+                        </div>
+                        <i class="fa-solid fa-chevron-right admin-menu-arrow"></i>
+                    </a>
+                </div>
+            </section>
+
+        </div>
 
     </main>
 
+    <script src="products-data.js"></script>
+    <script src="sweetiis-store.js?v=3"></script>
+    <script src="admin-profile.js"></script>
 </body>
 </html>

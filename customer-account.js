@@ -123,8 +123,6 @@
         });
     }
 
-    /* ---------------- Profil Customer yang login ---------------- */
-
     function current() {
         var Customer = global.SweetiisCustomer;
         return Customer ? Customer.profile() : null;
