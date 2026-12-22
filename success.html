@@ -135,17 +135,18 @@
 
         <span>Status Pembayaran</span>
 
-        <span class="status-badge" id="orderStatusText">
-            Menunggu Verifikasi
-        </span>
+        <span class="status-badge" id="orderStatusText">-</span>
 
     </div>
 
 </div>
 
+    <!-- Pesanan tidak dapat dimuat (belum login, bukan milik akun ini, koneksi) -->
+    <p class="success-desc" id="successNote" role="alert" hidden></p>
+
     <div class="success-buttons">
 
-        <!-- href diisi dengan ID pesanan yang baru dibayar (lihat script di bawah) -->
+        <!-- href diisi dengan ID pesanan (order-status.html?id=, status dari server) -->
         <a class="status-btn" id="orderStatusLink" href="order-status.html">
             Lihat Status Pesanan
         </a>
@@ -245,54 +246,74 @@
 
 </footer>
 
-<script src="products-data.js"></script>
-<script src="sweetiis-store.js?v=3"></script>
-<script src="customer-session.js"></script>
+<script src="api-client.js"></script>
+<script src="customer-session.js?v=4"></script>
+<script src="checkout-order.js?v=8"></script>
 <script>
 
-// Data pesanan yang baru dibayar. cart.html menyimpan ID-nya di
-// localStorage "orderId" setelah bukti pembayaran berhasil dikirim;
-// metode, total, dan status dibaca dari pesanan itu sendiri.
+// Pesanan yang baru dibuat: success.html?id=<pesanan_id>. Nomor, metode,
+// total, dan status pembayaran dibaca dari server (GET /api/pesanan/<id>),
+// yang hanya mengembalikan pesanan milik Customer yang sedang login.
 (function(){
 
+    const PAYMENT_LABEL = {
+        Pending: "Menunggu Verifikasi",
+        Verified: "Terverifikasi",
+        Rejected: "Ditolak"
+    };
+
     function text(id, value){
-        if(value) document.getElementById(id).textContent = value;
+        document.getElementById(id).textContent = value;
     }
 
-    let orderId = localStorage.getItem("orderId") || "";
+    let id = new URLSearchParams(location.search).get("id") || "";
 
-    // Hanya pesanan milik Customer yang sedang login yang ditampilkan
-    // (orderId bisa sisa dari akun lain di browser yang sama)
-    let order = orderId && window.SweetiisStore && window.SweetiisCustomer
-        ? SweetiisStore.getOrderOf(orderId, SweetiisCustomer.currentEmail())
-        : null;
+    if(!/^\d+$/.test(id)){ id = ""; }
 
-    if(!order) orderId = "";
+    let link = document.getElementById("orderStatusLink");
 
-    text("orderId", orderId);
-
-    if(!order){
-
-        // Tidak ada pesanan untuk ditampilkan: jangan tampilkan status contoh
-        document.getElementById("orderStatusText").textContent = "-";
-
-    }else{
-
-        text("paymentMethodText", order.payment.method);
-        text("successTotal", "Rp " + order.total.toLocaleString("id-ID"));
-        // Status pembayaran selama menunggu Admin; setelahnya status pesanan
-        text(
-            "orderStatusText",
-            order.status === "Waiting Payment"
-                ? SweetiisStore.PAYMENT_STATUS[order.payment.status] || order.payment.status
-                : SweetiisStore.ORDER_STATUS[order.status] || order.status
-        );
+    function fail(message){
+        text("orderStatusText", "-");
+        text("successNote", message);
+        document.getElementById("successNote").hidden = false;
     }
 
-    // Buka langsung pesanan ini; tanpa ID, buka daftar pesanan
-    document.getElementById("orderStatusLink").href = orderId
-        ? "order-status.html?id=" + encodeURIComponent(orderId)
-        : "order-status.html";
+    if(!id){
+        fail("Nomor pesanan tidak ditemukan pada alamat halaman ini.");
+        return;
+    }
+
+    link.href = "order-status.html?id=" + encodeURIComponent(id);
+
+    SweetiisCustomer.ready().then(function(){
+
+        if(!SweetiisCustomer.isLoggedIn()){
+            fail("Login sebagai Customer untuk melihat pesanan ini.");
+            return;
+        }
+
+        text("orderStatusText", "Memuat...");
+
+        SweetiisCheckout.order(id).then(function(res){
+
+            if(!res.ok){
+                fail(res.status === 404
+                    ? "Pesanan tidak ditemukan."
+                    : SweetiisCheckout.message(res, "Data pesanan gagal dimuat."));
+                return;
+            }
+
+            let order = res.data;
+            let payment = SweetiisCheckout.lastPayment(order);
+
+            text("orderId", SweetiisCheckout.orderNumber(order.pesanan_id));
+            text("successTotal", SweetiisCheckout.rupiah(order.total_harga));
+            text("paymentMethodText", payment ? payment.metode_pembayaran : "-");
+            text("orderStatusText", payment
+                ? PAYMENT_LABEL[payment.status_pembayaran] || payment.status_pembayaran
+                : "Belum ada bukti");
+        });
+    });
 
 })();
 

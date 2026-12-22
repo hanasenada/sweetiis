@@ -743,6 +743,53 @@ button:disabled.pr-btn-outline {
     border-color: var(--db-maroon);
 }
 
+/* Halaman Ubah Password: judul dan card di tengah area konten */
+.ad-content.ad-password-page {
+    max-width: 600px;
+    margin-left: auto;
+    margin-right: auto;
+    padding-top: 40px;
+}
+
+.ad-password-page .ad-page-head {
+    justify-content: center;
+    text-align: center;
+}
+
+.ad-password-page .db-heading p {
+    overflow-wrap: anywhere; /* email Admin yang panjang tidak meluber */
+}
+
+.ad-password-page .ad-form-card {
+    max-width: none;
+    width: 100%;
+}
+
+.ad-password-page .ad-card-body {
+    padding: 28px 32px 32px;
+}
+
+.ad-password-page .pr-field {
+    gap: 8px;
+    margin-bottom: 18px;
+}
+
+.ad-password-page .ad-form-card input[type="password"] {
+    padding: 12px 14px;
+}
+
+.ad-password-help {
+    margin: 4px 0 24px;
+    line-height: 1.6;
+}
+
+.ad-password-page #passwordSubmit {
+    width: 100%;
+    height: 48px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
 /* =========================================================
    RESPONSIVE
 ========================================================= */
@@ -775,6 +822,14 @@ button:disabled.pr-btn-outline {
 
     .ad-content {
         padding: 20px 16px 36px;
+    }
+
+    .ad-content.ad-password-page {
+        padding-top: 28px;
+    }
+
+    .ad-password-page .ad-card-body {
+        padding: 22px 18px 24px;
     }
 
     .ad-page-head {
@@ -870,4 +925,40 @@ button:disabled.pr-btn-outline {
 /* Atribut hidden harus selalu menang atas display dari class */
 [hidden] {
     display: none !important;
+}
+
+/* =========================================================
+   TAHAP 6 - integrasi backend (tambahan, tanpa mengubah gaya lama)
+========================================================= */
+
+/* Dashboard: 10 kartu = 5 + 5 di layar lebar */
+@media (min-width: 1200px) {
+    .ad-stats:has(> :nth-child(10):last-child) {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+}
+
+/* Alamat panjang di tabel pengiriman: maksimal 2 baris */
+.ad-clamp {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    max-width: 260px;
+}
+
+/* Tombol yang sedang memproses request */
+button[aria-busy="true"] {
+    cursor: progress;
+}
+
+/* Kartu ringkasan saat masih kosong (memuat) tidak meninggalkan jarak ganda */
+.ad-stats:empty {
+    margin-bottom: 0;
+}
+
+/* Tautan bergaya tombol (mis. "Detail" di tabel) tidak bergaris bawah */
+a.pr-btn-outline,
+a.pr-btn-primary {
+    text-decoration: none;
 }

@@ -1,0 +1,139 @@
+%% ERD Sweetiis (Crow's Foot) - dihasilkan dari katalog sweetiis_dev (02 + 07)
+%% Render: Markdown Preview Mermaid / mermaid.live / GitHub
+erDiagram
+    admin |o--o{ bukti_penerimaan : "meninjau (admin_id)"
+    pesanan ||--o{ bukti_penerimaan : "dikonfirmasi dgn (pesanan_id)"
+    pesanan ||--o{ detail_pesanan : "memuat (pesanan_id)"
+    produk ||--o{ detail_pesanan : "dipesan dalam (produk_id)"
+    admin |o--o{ mutasi_stok : "mencatat (admin_id)"
+    pesanan |o--o{ mutasi_stok : "memicu (pesanan_id)"
+    produk ||--o{ mutasi_stok : "mengalami (produk_id)"
+    admin |o--o{ pembayaran : "memverifikasi (admin_id)"
+    pesanan ||--o{ pembayaran : "dibayar dengan (pesanan_id)"
+    pesanan ||--o| pengiriman : "dikirim lewat (pesanan_id)"
+    tarif_pengiriman |o--o{ pengiriman : "menentukan ongkir (tarif_pengiriman_id)"
+    customer ||--o{ pesanan : "membuat (customer_id)"
+    kategori ||--o{ produk : "mengelompokkan (kategori_id)"
+    admin |o--o{ riwayat_status_pesanan : "mengubah (admin_id)"
+    pesanan ||--o{ riwayat_status_pesanan : "memiliki (pesanan_id)"
+    admin ||--o{ tarif_pengiriman : "mengelola (dibuat_oleh_admin_id)"
+    customer {
+        bigint customer_id PK "NOT NULL"
+        varchar nama "100, NOT NULL"
+        varchar email UK "150, NOT NULL"
+        text password_hash "NOT NULL"
+        varchar no_telepon "20, NOT NULL"
+        text alamat "NULL"
+        varchar jenis_kelamin "20, NULL"
+    }
+    kategori {
+        bigint kategori_id PK "NOT NULL"
+        varchar nama_kategori UK "100, NOT NULL"
+        text deskripsi "NULL"
+    }
+    detail_pesanan {
+        bigint detail_id PK "NOT NULL"
+        bigint pesanan_id FK,UK "NOT NULL, UNIQUE komposit"
+        bigint produk_id FK,UK "NOT NULL, UNIQUE komposit"
+        integer jumlah "NOT NULL"
+        numeric harga_satuan "12.2, NOT NULL"
+        numeric subtotal "12.2, NOT NULL"
+        varchar nama_produk "150, NOT NULL"
+    }
+    pesanan {
+        bigint pesanan_id PK "NOT NULL"
+        bigint customer_id FK "NOT NULL"
+        timestamptz tanggal_pesanan "NOT NULL, DEFAULT CURRENT_TIMESTAMP"
+        numeric total_harga "12.2, NOT NULL, DEFAULT 0"
+        varchar status_pesanan "30, NOT NULL, DEFAULT Waiting Payment"
+    }
+    pengiriman {
+        bigint pengiriman_id PK "NOT NULL"
+        bigint pesanan_id FK,UK "NOT NULL"
+        text alamat_pengiriman "NOT NULL"
+        timestamptz tanggal_pengiriman "NULL"
+        timestamptz tanggal_diterima "NULL"
+        varchar status_pengiriman "20, NOT NULL, DEFAULT Preparing"
+        varchar nama_penerima "100, NOT NULL"
+        varchar no_telepon_penerima "20, NOT NULL"
+        bigint tarif_pengiriman_id FK "NULL"
+        numeric biaya_pengiriman "12.2, NOT NULL, DEFAULT 0"
+        varchar nomor_resi "50, NULL"
+    }
+    produk {
+        bigint produk_id PK "NOT NULL"
+        bigint kategori_id FK "NOT NULL"
+        varchar nama_produk "150, NOT NULL"
+        text deskripsi "NULL"
+        numeric harga "12.2, NOT NULL"
+        integer stok "NOT NULL, DEFAULT 0"
+        varchar status_produk "20, NOT NULL, DEFAULT Active"
+        varchar slug UK "100, NOT NULL"
+        text gambar_produk "NULL"
+    }
+    mutasi_stok {
+        bigint mutasi_id PK "NOT NULL"
+        bigint produk_id FK "NOT NULL"
+        bigint admin_id FK "NULL"
+        bigint pesanan_id FK "NULL"
+        varchar jenis_mutasi "20, NOT NULL"
+        integer jumlah "NOT NULL"
+        timestamptz tanggal_mutasi "NOT NULL, DEFAULT CURRENT_TIMESTAMP"
+        text keterangan "NULL"
+        integer stok_sebelum "NOT NULL"
+        integer stok_sesudah "NOT NULL"
+    }
+    bukti_penerimaan {
+        bigint bukti_penerimaan_id PK "NOT NULL"
+        bigint pesanan_id FK,UK "NOT NULL, UNIQUE parsial"
+        bigint admin_id FK "NULL"
+        text path_bukti "NOT NULL"
+        varchar nama_file "255, NOT NULL"
+        varchar mime_type "100, NOT NULL"
+        bigint ukuran_file "NOT NULL"
+        varchar status_bukti "20, NOT NULL, DEFAULT Pending"
+        timestamptz tanggal_upload "NOT NULL, DEFAULT CURRENT_TIMESTAMP"
+        timestamptz waktu_verifikasi "NULL"
+        text alasan_penolakan "NULL"
+    }
+    pembayaran {
+        bigint pembayaran_id PK "NOT NULL"
+        bigint pesanan_id FK,UK "NOT NULL, UNIQUE parsial"
+        bigint admin_id FK "NULL"
+        timestamptz tanggal_pembayaran "NOT NULL, DEFAULT CURRENT_TIMESTAMP"
+        varchar metode_pembayaran "30, NOT NULL"
+        numeric jumlah_bayar "12.2, NOT NULL"
+        text bukti_pembayaran "NOT NULL"
+        varchar status_pembayaran "20, NOT NULL, DEFAULT Pending"
+        text alasan_penolakan "NULL"
+        timestamptz waktu_verifikasi "NULL"
+        varchar nama_file "255, NOT NULL"
+        varchar mime_type "100, NULL"
+        bigint ukuran_file "NULL"
+    }
+    riwayat_status_pesanan {
+        bigint riwayat_id PK "NOT NULL"
+        bigint pesanan_id FK "NOT NULL"
+        bigint admin_id FK "NULL"
+        varchar status_sebelumnya "30, NULL"
+        varchar status_baru "30, NOT NULL"
+        timestamptz waktu_perubahan "NOT NULL, DEFAULT CURRENT_TIMESTAMP"
+        text keterangan "NULL"
+        varchar jenis_aktivitas "30, NOT NULL, DEFAULT Pesanan"
+        varchar pelaku "20, NULL"
+    }
+    admin {
+        bigint admin_id PK "NOT NULL"
+        varchar nama "100, NOT NULL"
+        varchar email UK "150, NOT NULL"
+        text password_hash "NOT NULL"
+    }
+    tarif_pengiriman {
+        bigint tarif_pengiriman_id PK "NOT NULL"
+        varchar nama_wilayah UK "150, NOT NULL"
+        numeric biaya_pengiriman "12.2, NOT NULL"
+        varchar status_tarif "20, NOT NULL, DEFAULT Active"
+        bigint dibuat_oleh_admin_id FK "NOT NULL"
+        timestamptz tanggal_dibuat "NOT NULL, DEFAULT CURRENT_TIMESTAMP"
+        timestamptz tanggal_diperbarui "NULL"
+    }

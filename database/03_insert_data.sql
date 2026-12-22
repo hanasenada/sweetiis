@@ -21,10 +21,11 @@ ON CONFLICT (nama_kategori) DO NOTHING;
 
 WITH inserted_products AS (
     INSERT INTO produk
-        (kategori_id, nama_produk, harga, stok, status_produk)
+        (kategori_id, nama_produk, slug, harga, stok, status_produk)
     SELECT
         k.kategori_id,
         p.nama_produk,
+        LOWER(REGEXP_REPLACE(BTRIM(p.nama_produk), '[^a-zA-Z0-9]+', '-', 'g')),
         p.harga,
         20,
         'Active'
@@ -58,7 +59,6 @@ INSERT INTO mutasi_stok (
     jumlah,
     stok_sebelum,
     stok_sesudah,
-    selisih,
     keterangan
 )
 SELECT
@@ -66,7 +66,6 @@ SELECT
     'Masuk',
     stok,
     0,
-    stok,
     stok,
     'Stok awal produk Sweetiis'
 FROM inserted_products
@@ -77,10 +76,11 @@ WHERE stok > 0;
 
 WITH inserted_products AS (
     INSERT INTO produk
-        (kategori_id, nama_produk, harga, stok, status_produk)
+        (kategori_id, nama_produk, slug, harga, stok, status_produk)
     SELECT
         k.kategori_id,
         p.nama_produk,
+        LOWER(REGEXP_REPLACE(BTRIM(p.nama_produk), '[^a-zA-Z0-9]+', '-', 'g')),
         p.harga,
         20,
         'Active'
@@ -105,7 +105,6 @@ INSERT INTO mutasi_stok (
     jumlah,
     stok_sebelum,
     stok_sesudah,
-    selisih,
     keterangan
 )
 SELECT
@@ -113,7 +112,6 @@ SELECT
     'Masuk',
     stok,
     0,
-    stok,
     stok,
     'Stok awal produk Sweetiis'
 FROM inserted_products

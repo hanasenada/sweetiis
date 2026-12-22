@@ -1,8 +1,10 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <!-- Hanya bisa dibuka setelah login Admin (lihat ../admin-auth.js) -->
-    <script src="../admin-auth.js?v=3" data-admin-guard></script>
+    <!-- Hanya dikirim server kepada session Admin (backend/routes/frontend.py);
+         admin-auth.js menangani session yang berakhir selama halaman terbuka -->
+    <script src="../api-client.js"></script>
+    <script src="../admin-auth.js?v=4" data-admin-guard></script>
     <script src="../toast.js?v=3" defer></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -34,11 +36,20 @@
                 <div class="ad-page-actions">
                     <button type="button" class="pr-btn-primary" data-open-mutation="Masuk">+ Stok Masuk</button>
                     <button type="button" class="pr-btn-outline" data-open-mutation="Keluar">&minus; Stok Keluar</button>
+                    <button type="button" class="pr-btn-outline" data-open-mutation="Penyesuaian">Penyesuaian</button>
+                    <a href="products.html" class="pr-btn-outline">Tambah / Edit Produk</a>
                 </div>
             </section>
 
-            <div class="ad-note" id="stockSourceNote"></div>
-            <div class="ad-note is-danger" id="auditNote" hidden></div>
+            <div class="ad-note" id="stockSourceNote">
+                <span>Stok dibaca langsung dari database. Setiap perubahan stok tercatat sebagai mutasi
+                (stok sebelum &rarr; sesudah, Admin, dan keterangan). <strong>Stok direservasi</strong> = stok yang
+                ditahan pesanan yang belum dibayar; stok fisik tidak dapat dikurangi di bawah jumlah ini.
+                Batas stok menipis: &le; 5 unit.</span>
+            </div>
+
+            <!-- Peringatan jika daftar produk terpotong (batas pengaman) -->
+            <div class="ad-note is-warn" id="invWarning" role="alert" hidden></div>
 
             <!-- Ringkasan stok -->
             <section class="ad-stats" id="stockStats" aria-live="polite"></section>
@@ -52,8 +63,11 @@
                     </label>
                     <select class="ad-select" id="invCategory" aria-label="Filter kategori">
                         <option value="all">Semua kategori</option>
-                        <option value="Makanan">Makanan</option>
-                        <option value="Minuman">Minuman</option>
+                    </select>
+                    <select class="ad-select" id="invProductStatus" aria-label="Filter status produk">
+                        <option value="all">Semua status produk</option>
+                        <option value="Active">Active (tampil di website)</option>
+                        <option value="Draft">Draft</option>
                     </select>
                     <select class="ad-select" id="invStatus" aria-label="Filter status stok">
                         <option value="all">Semua status stok</option>
@@ -93,6 +107,7 @@
                         <option value="all">Semua jenis</option>
                         <option value="Masuk">Masuk</option>
                         <option value="Keluar">Keluar</option>
+                        <option value="Penyesuaian">Penyesuaian</option>
                     </select>
                     <div class="ad-range">
                         <span class="ad-toolbar-label">Dari</span>
@@ -144,6 +159,7 @@
                         <div class="ad-radio-group">
                             <label><input type="radio" name="mutationType" value="Masuk"> Masuk</label>
                             <label><input type="radio" name="mutationType" value="Keluar"> Keluar</label>
+                            <label><input type="radio" name="mutationType" value="Penyesuaian"> Penyesuaian</label>
                         </div>
                     </div>
                     <div class="pr-field">
@@ -151,27 +167,25 @@
                         <select id="mutationProduct"></select>
                     </div>
                     <div class="pr-field">
-                        <label class="pr-label" for="mutationQty">Jumlah</label>
-                        <input type="number" id="mutationQty" min="1" step="1" inputmode="numeric" placeholder="Contoh: 10">
+                        <label class="pr-label" for="mutationQty" id="mutationQtyLabel">Jumlah</label>
+                        <input type="number" id="mutationQty" min="0" step="1" inputmode="numeric" placeholder="Contoh: 10">
                         <small class="ad-help" id="mutationPreview"></small>
                     </div>
                     <div class="pr-field">
-                        <label class="pr-label" for="mutationNote">Keterangan</label>
-                        <textarea id="mutationNote" rows="2" maxlength="160" placeholder="Contoh: Produksi pagi, barang rusak, koreksi stok"></textarea>
+                        <label class="pr-label" for="mutationNote" id="mutationNoteLabel">Keterangan</label>
+                        <textarea id="mutationNote" rows="2" maxlength="500" placeholder="Contoh: Produksi pagi, barang rusak, hasil stock opname"></textarea>
                     </div>
                     <small class="pr-error" id="mutationError" role="alert"></small>
                 </div>
                 <div class="pr-modal-footer">
                     <button type="button" class="pr-btn-outline" data-close>Batal</button>
-                    <button type="submit" class="pr-btn-primary">Simpan Mutasi</button>
+                    <button type="submit" class="pr-btn-primary" id="mutationSubmit">Simpan Mutasi</button>
                 </div>
             </form>
         </div>
     </div>
 
-    <script src="../products-data.js"></script>
-    <script src="../sweetiis-store.js?v=3"></script>
-    <script src="admin-shell.js"></script>
-    <script src="inventory.js"></script>
+    <script src="admin-shell.js?v=6"></script>
+    <script src="inventory.js?v=7"></script>
 </body>
 </html>

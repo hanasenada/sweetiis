@@ -745,3 +745,31 @@
         text-align:left;
     }
 }
+
+/* =========================================
+   TAHAP 5 - data pesanan dari server
+========================================= */
+
+/* Produk + jumlah dan info pengiriman di kartu daftar pesanan */
+.co-order .co-products,
+.co-order .co-shipping{
+    font-size:14px;
+    overflow-wrap:anywhere;
+}
+
+.co-badges{
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+}
+
+/* Riwayat status pesanan (riwayat_status_pesanan) */
+.co-history strong{
+    color:#8D2E43;
+    overflow-wrap:anywhere;
+}
+
+.co-actions.is-center{
+    justify-content:center;
+    margin-top:18px;
+}

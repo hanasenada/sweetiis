@@ -16,6 +16,9 @@
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
     <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=swap" rel="stylesheet">
+
+    <!-- Filter harga, ketersediaan, dan urutan katalog (Tahap 3) -->
+    <link rel="stylesheet" href="catalog-filter.css">
 </head>
 <body>
 
@@ -75,7 +78,8 @@
 
     </div>
 
-    <div class="filter-container">
+    <!-- Tombol kategori diganti otomatis dengan data GET /api/kategori -->
+    <div class="filter-container" id="categoryFilters">
 
         <span>Filter by:</span>
 
@@ -104,8 +108,8 @@
 <section class="product-grid">
 
 <!--
-    Daftar produk dibangun otomatis dari katalog bersama (products-data.js)
-    oleh price-sync.js. Hanya produk berstatus Active yang ditampilkan.
+    Daftar produk dibangun dari GET /api/produk (backend) oleh
+    price-sync.js. Hanya produk berstatus Active yang ditampilkan.
     Kelola produk melalui Admin > Products.
 -->
 
@@ -240,87 +244,170 @@ function addToCart(name, price, image){
 
 </script>
 
-<!-- Katalog & sinkronisasi harga (sumber harga tunggal) -->
-<script src="products-data.js"></script>
+<!-- Katalog dari backend (api-client.js = satu-satunya jalur ke API) -->
+<script src="api-client.js"></script>
 <script src="price-sync.js"></script>
 
-<!-- Filter kategori & pencarian (dijalankan bersama) -->
+<!-- Pencarian dan kategori katalog: dikirim ke GET /api/produk.
+     Filter Ketersediaan/Urutkan/Reset sudah dihapus dari tampilan; urutan
+     tetap Nama A-Z dan semua produk Active ditampilkan (tersedia maupun habis). -->
 <script>
 
-// Variasi penulisan kategori -> tombol filter.
-// Dessert dan makanan ringan termasuk Makanan.
-const CATEGORY_GROUPS = {
-    makanan: ["makanan", "makanan ringan", "dessert", "snack", "camilan", "kue", "food"],
-    minuman: ["minuman", "minuman dingin", "drink", "drinks", "beverage"]
+const Shop = window.SweetiisShop;
+
+const filterState = {
+    kategori_id: "",   // id kategori dari /api/kategori
+    kategori: "",      // nama kategori (cadangan jika daftar kategori gagal dimuat)
+    q: "",
+    tersedia: "",      // tetap kosong: tidak menyaring berdasarkan stok
+    sort: "nama"       // tetap: Nama A-Z
 };
 
 let activeFilter = "all";
+let requestNo = 0;
+let searchTimer = null;
 
-// Kategori kartu berasal dari katalog (data-category diisi price-sync.js)
-function categoryGroup(card){
+const grid = document.querySelector(".product-grid");
+const emptyEl = document.getElementById("productEmpty");
 
-    let category = card.dataset.category || "";
+function setMessage(text, retry){
 
-    return Object.keys(CATEGORY_GROUPS).find(group =>
-        CATEGORY_GROUPS[group].includes(category)
-    ) || "";
+    emptyEl.textContent = text;
+
+    if(retry){
+
+        let button = document.createElement("button");
+        button.type = "button";
+        button.className = "catalog-retry";
+        button.textContent = "Coba lagi";
+        button.onclick = loadProducts;
+
+        emptyEl.appendChild(document.createTextNode(" "));
+        emptyEl.appendChild(button);
+    }
 }
 
-function applyProductFilter(){
+function syncCategoryButtons(){
 
-    let keyword =
-        document.getElementById("searchInput")
-        .value
-        .trim()
-        .toLowerCase();
-
-    let visible = 0;
-
-    document.querySelectorAll(".product-grid .product-card").forEach(card=>{
-
-        let name =
-            card.querySelector("h3").textContent.toLowerCase();
-
-        let show =
-            (activeFilter === "all" || categoryGroup(card) === activeFilter) &&
-            name.includes(keyword);
-
-        card.style.display = show ? "" : "none";
-
-        if(show){ visible++; }
-
-    });
-
-    document.querySelectorAll(".filter-container button").forEach(button=>{
+    document.querySelectorAll("#categoryFilters button").forEach(button=>{
 
         let isActive = button.dataset.filter === activeFilter;
 
         button.classList.toggle("active", isActive);
         button.setAttribute("aria-pressed", String(isActive));
-
     });
-
-    document.getElementById("productEmpty").textContent =
-        visible > 0 ? "" :
-        keyword ? "Tidak ada produk yang cocok dengan pencarian ini." :
-        activeFilter === "all" ? "Belum ada produk yang tersedia." :
-        "Belum ada produk pada kategori ini.";
 }
 
+function readFilters(){
+
+    filterState.q = document.getElementById("searchInput").value.trim();
+}
+
+function emptyText(){
+
+    if(filterState.q){ return "Tidak ada produk yang cocok dengan pencarian ini."; }
+    if(activeFilter !== "all"){ return "Belum ada produk pada kategori ini."; }
+    return "Belum ada produk yang tersedia.";
+}
+
+function loadProducts(){
+
+    readFilters();
+
+    let no = ++requestNo;
+
+    grid.setAttribute("aria-busy", "true");
+    setMessage("Memuat produk...");
+
+    if(!Shop){
+        grid.innerHTML = "";
+        setMessage("Katalog tidak dapat dimuat. Muat ulang halaman.");
+        return;
+    }
+
+    Shop.search(filterState).then(result=>{
+
+        if(no !== requestNo){ return; } // hasil lama, sudah ada permintaan baru
+
+        grid.removeAttribute("aria-busy");
+
+        if(!result.ok){
+            grid.innerHTML = "";
+            setMessage(result.message || "Produk gagal dimuat.", true);
+            return;
+        }
+
+        Shop.renderGrid(grid, result.items);
+        setMessage(result.items.length ? "" : emptyText());
+    });
+}
+
+// Dipanggil tombol kategori (onclick="filterProduct(...)")
 function filterProduct(category){
 
-    activeFilter = category;
+    activeFilter = String(category);
+    filterState.kategori_id = "";
+    filterState.kategori = "";
 
-    applyProductFilter();
+    let button = document.querySelector('#categoryFilters button[data-filter="' + CSS.escape(activeFilter) + '"]');
+
+    if(activeFilter !== "all" && button){
+
+        if(button.dataset.kategoriId){ filterState.kategori_id = button.dataset.kategoriId; }
+        else{ filterState.kategori = button.textContent.trim(); }
+    }
+
+    syncCategoryButtons();
+    loadProducts();
 }
 
+// Dipanggil kolom pencarian (oninput="searchProduct()"); ditunda 300 ms
 function searchProduct(){
 
-    applyProductFilter();
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(loadProducts, 300);
 }
 
-// Samakan tampilan dengan isi kolom pencarian saat halaman dibuka/dimuat ulang
-window.addEventListener("pageshow", applyProductFilter);
+// Tombol kategori dari database (gaya tombol tetap sama)
+function renderCategories(list){
+
+    let container = document.getElementById("categoryFilters");
+
+    container.querySelectorAll("button").forEach(button=>{
+        if(button.dataset.filter !== "all"){ button.remove(); }
+    });
+
+    list.forEach(kategori=>{
+
+        let button = document.createElement("button");
+        button.type = "button";
+        button.dataset.filter = "k" + kategori.kategori_id;
+        button.dataset.kategoriId = String(kategori.kategori_id);
+        button.textContent = kategori.nama_kategori;
+        button.setAttribute("aria-pressed", "false");
+        button.onclick = ()=> filterProduct(button.dataset.filter);
+
+        container.appendChild(button);
+    });
+
+    syncCategoryButtons();
+}
+
+// Kategori dimuat dulu; jika gagal, tombol bawaan (Makanan/Minuman)
+// tetap dipakai dengan filter nama kategori.
+if(Shop){
+
+    Shop.categories().then(result=>{
+
+        if(result.ok){ renderCategories(result.items); }
+
+        loadProducts();
+    });
+
+}else{
+
+    loadProducts();
+}
 
 </script>
 <script src="cart-badge.js"></script>

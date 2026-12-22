@@ -1,212 +1,343 @@
 /* =========================================================
-   SWEETIIS ADMIN - REPORTS
-   Laporan dari data yang tersimpan (sweetiisOrders,
-   sweetiisStockMutations, katalog produk). Tanpa data contoh.
+   SWEETIIS ADMIN - REPORTS (TAHAP 6: DATA BACKEND)
+
+   Endpoint:
+     GET /api/admin/laporan?dari&sampai     ringkasan, penjualan, terlaris,
+                                            status pesanan, arus stok
+     GET /api/admin/pesanan?dari&sampai     daftar pesanan pada periode
+     GET /api/admin/produk                  stok saat ini (SEMUA halaman, maks. 5.000 produk)
+     GET /api/admin/mutasi-stok?dari&sampai mutasi pada periode
+   Tanggal dibaca server dalam WIT. "Semua data" = tanpa dari/sampai.
+
+   Pendapatan = pesanan Selesai (Completed) menurut tanggal selesai;
+   lihat definisi di backend/routes/admin_laporan.py.
+
+   Kelengkapan data
+   - Tabel Pesanan & Mutasi di layar: 500 baris terbaru (ada keterangan).
+   - Tabel & CSV Stok: semua produk (batas pengaman 50 halaman = 5.000).
+   - CSV Pesanan & Mutasi: diambil ulang LENGKAP sesuai periode saat tombol
+     ekspor diklik (bukan hanya 500 baris di layar).
+   - Data yang tidak lengkap selalu ditandai (peringatan di layar, nama file
+     CSV berakhiran "_TIDAK-LENGKAP", dan notifikasi). Tidak ada data parsial
+     yang disajikan seolah-olah lengkap.
 ========================================================= */
 
 (function () {
     "use strict";
 
-    var Catalog = window.SweetiisCatalog;
-    var Store = window.SweetiisStore;
+    var Api = window.SweetiisApi;
     var A = window.SweetiisAdmin;
+    var el = A.el;
     var $ = function (id) { return document.getElementById(id); };
-    var esc = A.escapeHtml;
 
-    var current = null; // data laporan terakhir (untuk ekspor CSV)
+    var MAX_ROWS_PAGES = 5;     // maks. 500 baris pesanan/mutasi per laporan di layar
+    var STOCK_MAX_PAGES = 50;   // batas pengaman stok: 50 x 100 = 5.000 produk
+    var EXPORT_MAX_PAGES = 200; // batas pengaman CSV pesanan/mutasi: 20.000 baris
+    var current = null;     // data laporan terakhir (untuk ekspor CSV)
+    var loadNo = 0;
+    var me = null;
 
     /* ---------------- Periode ---------------- */
 
-    function startOfDay(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+    function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
 
-    function parseDate(value) {
-        var p = String(value || "").split("-");
-        return p.length === 3 ? new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])) : null;
-    }
-
-    function getRange(orders, mutations) {
+    function getRange() {
         var period = $("reportPeriod").value;
-        var today = startOfDay(new Date());
-        var from = today, to = today;
-        if (period === "7") from = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6);
-        if (period === "30") from = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29);
-        if (period === "month") from = new Date(today.getFullYear(), today.getMonth(), 1);
-        if (period === "all") {
-            var dates = orders.map(function (o) { return new Date(o.createdAt); })
-                .concat(mutations.map(function (m) { return new Date(m.createdAt); }))
-                .filter(function (d) { return !isNaN(d); });
-            from = dates.length ? startOfDay(new Date(Math.min.apply(null, dates))) : today;
-        }
+        var today = new Date();
+        if (period === "all") return { dari: "", sampai: "" };
         if (period === "custom") {
-            from = parseDate($("reportFrom").value) || today;
-            to = parseDate($("reportTo").value) || today;
-            if (from > to) { var t = from; from = to; to = t; }
+            var f = $("reportFrom").value, t = $("reportTo").value;
+            if (f && t && f > t) { var x = f; f = t; t = x; }
+            return { dari: f || A.dateKey(today), sampai: t || A.dateKey(today) };
         }
-        return { from: from, to: to, fromKey: A.dateKey(from.toISOString()), toKey: A.dateKey(to.toISOString()) };
-    }
-
-    function inRange(iso, range) {
-        var key = A.dateKey(iso);
-        return key >= range.fromKey && key <= range.toKey;
+        var from = today;
+        if (period === "7") from = addDays(today, -6);
+        if (period === "30") from = addDays(today, -29);
+        if (period === "month") from = new Date(today.getFullYear(), today.getMonth(), 1);
+        return { dari: A.dateKey(from), sampai: A.dateKey(today) };
     }
 
     /* ---------------- Render ---------------- */
 
-    function emptyRow(cols, text) {
-        return '<tr><td colspan="' + cols + '" class="ad-empty">' + text + "</td></tr>";
+    function cells(tr, list) { list.forEach(function (c) { tr.appendChild(c); }); return tr; }
+
+    function stat(label, value, hint, variant) {
+        return el("article", { className: "ad-stat " + (variant || "") }, [
+            el("p", { className: "ad-stat-label", text: label }),
+            el("p", { className: "ad-stat-value", text: value }),
+            el("p", { className: "ad-stat-hint", text: hint })
+        ]);
+    }
+
+    function renderSummary(lap) {
+        var p = lap.pendapatan, d = lap.pesanan_dibuat;
+        var box = A.clear($("reportStats"));
+        [
+            stat("Pendapatan", A.formatRupiah(p.total), "Pesanan selesai · ongkir " + A.formatRupiah(p.ongkos_kirim), "is-maroon"),
+            stat("Pesanan Dibuat", A.formatNumber(d.total), "Semua status pada periode", ""),
+            stat("Pesanan Selesai", A.formatNumber(p.jumlah_pesanan), "Dihitung sebagai penjualan", "is-ok"),
+            stat("Rata-rata Pesanan", A.formatRupiah(Math.round(p.rata_rata)), "Per pesanan selesai", ""),
+            stat("Item Terjual", A.formatNumber(p.item_terjual), "Dari pesanan selesai", ""),
+            stat("Dibatalkan", A.formatNumber(d.per_status.Cancelled), "Tidak dihitung pendapatan", "is-danger")
+        ].forEach(function (c) { box.appendChild(c); });
+    }
+
+    function renderSales(lap) {
+        var points = lap.penjualan.map(function (i) { return { label: i.label, value: i.pendapatan, orders: i.pesanan }; });
+        A.renderBarChart($("salesChart"), points);
+        var body = A.clear($("salesTable"));
+        var rows = points.filter(function (pt) { return pt.orders > 0; });
+        if (!rows.length) { A.tableMessage(body, 3, "Belum ada pesanan selesai", "pada periode ini."); return rows; }
+        rows.forEach(function (pt) {
+            body.appendChild(el("tr", null, [el("td", { text: pt.label }), el("td", { className: "is-num", text: pt.orders }),
+                                             el("td", { className: "is-num ad-cell-main", text: A.formatRupiah(pt.value) })]));
+        });
+        body.appendChild(el("tr", null, [el("td", { className: "ad-cell-main", text: "Total" }),
+            el("td", { className: "is-num ad-cell-main", text: lap.pendapatan.jumlah_pesanan }),
+            el("td", { className: "is-num ad-cell-main", text: A.formatRupiah(lap.pendapatan.total) })]));
+        return rows;
+    }
+
+    function renderBest(list) {
+        var body = A.clear($("bestTable"));
+        if (!list.length) { A.tableMessage(body, 4, "Belum ada produk terjual", "pada periode ini."); return; }
+        list.forEach(function (b, i) {
+            body.appendChild(el("tr", null, [el("td", { text: i + 1 }), el("td", { className: "ad-cell-main", text: b.nama_produk }),
+                el("td", { className: "is-num", text: A.formatNumber(b.terjual) }),
+                el("td", { className: "is-num", text: A.formatRupiah(b.pendapatan) })]));
+        });
+    }
+
+    function renderStatus(d) {
+        var s = d.per_status;
+        var ul = el("ul", { className: "ad-list" });
+        [
+            ["Bukti Menunggu Verifikasi", d.pembayaran_menunggu_verifikasi, "warn"],
+            ["Menunggu Pembayaran", s["Waiting Payment"], "danger"],
+            ["Diproses", s.Processing, "info"],
+            ["Dikirim", s.Shipped, "maroon"],
+            ["Selesai", s.Completed, "ok"],
+            ["Dibatalkan", s.Cancelled, "muted"]
+        ].forEach(function (st) { ul.appendChild(el("li", null, [A.badge(st[0], st[2]), el("strong", { text: A.formatNumber(st[1]) })])); });
+        var box = A.clear($("statusSummary"));
+        box.appendChild(help("Pesanan yang dibuat pada periode ini, menurut status saat ini."));
+        box.appendChild(ul);
+    }
+
+    function help(text) { return el("p", { className: "ad-help", style: "margin-bottom:10px", text: text }); }
+
+    function renderOrders(res) {
+        var body = $("ordersTable");
+        if (!res.ok) { A.tableMessage(body, 7, "Daftar pesanan gagal dimuat", A.errorText(res)); return []; }
+        var list = res.data.items;
+        $("ordersCount").textContent = "(" + A.formatNumber(res.data.pagination.total || 0) + ")" +
+                                       (res.data.truncated ? " · menampilkan " + list.length + " terbaru" : "");
+        if (!list.length) { A.tableMessage(body, 7, "Belum ada pesanan", "pada periode ini."); return list; }
+        A.clear(body);
+        list.forEach(function (o) {
+            body.appendChild(el("tr", null, [
+                el("td", { className: "is-nowrap" }, el("a", { className: "ad-link", href: "order-detail.html?id=" + encodeURIComponent(o.pesanan_id),
+                                                             text: A.orderNo(o.pesanan_id) })),
+                el("td", { className: "is-nowrap", text: A.formatDateTime(o.tanggal_pesanan) }),
+                el("td", { text: (o.customer && o.customer.nama) || "-" }),
+                el("td", { className: "is-num", text: A.formatNumber(o.jumlah_item) }),
+                el("td", { className: "is-num", text: A.formatRupiah(o.total_harga) }),
+                el("td", null, A.paymentBadge(o.status_pembayaran, o.status_pesanan)),
+                el("td", null, A.orderBadge(o.status_pesanan))
+            ]));
+        });
+        return list;
+    }
+
+    // Hasil: null jika gagal dimuat; selain itu { items, total, lengkap }
+    function renderStock(res, flow) {
+        var body = $("stockTable");
+        if (!res.ok) { A.tableMessage(body, 7, "Data stok gagal dimuat", A.errorText(res)); return null; }
+        var products = res.data.items;
+        var total = Number((res.data.pagination || {}).total) || 0;
+        var lengkap = !res.data.truncated && products.length >= total;
+        $("stockCount").textContent = "(" + A.formatNumber(products.length) +
+                                      (lengkap ? "" : " dari " + A.formatNumber(total)) + " produk)";
+        if (!lengkap) {
+            var warn = $("stockWarning");
+            A.clear(warn).appendChild(el("span", null, [
+                el("strong", { text: "Data stok tidak lengkap. " }),
+                "Hanya " + A.formatNumber(products.length) + " dari " + A.formatNumber(total) +
+                " produk yang dimuat (batas pengaman " + A.formatNumber(STOCK_MAX_PAGES * 100) + " produk). " +
+                "Tabel dan ekspor CSV stok tidak memuat seluruh produk."
+            ]));
+            warn.hidden = false;
+        }
+        var info = { items: products, total: total, lengkap: lengkap };
+        if (!products.length) { A.tableMessage(body, 7, "", "Belum ada produk."); return info; }
+        A.clear(body);
+        products.forEach(function (p) {
+            var f = flow[p.produk_id] || { masuk: 0, keluar: 0, penyesuaian: 0 };
+            body.appendChild(el("tr", null, [
+                el("td", { className: "ad-cell-main", text: p.nama_produk }),
+                el("td", { text: p.nama_kategori || "-" }),
+                el("td", { className: "is-num ad-qty-in", text: f.masuk ? "+" + f.masuk : "0" }),
+                el("td", { className: "is-num ad-qty-out", text: f.keluar ? "\u2212" + f.keluar : "0" }),
+                el("td", { className: "is-num", text: f.penyesuaian > 0 ? "+" + f.penyesuaian : f.penyesuaian < 0 ? "\u2212" + (-f.penyesuaian) : "0" }),
+                el("td", { className: "is-num ad-cell-main", text: A.formatNumber(p.stok) }),
+                el("td", null, A.stockBadge(p.stok))
+            ]));
+        });
+        return info;
+    }
+
+    function adminLabel(m) {
+        if (!m.admin_id) return "Sistem";
+        return me && me.admin_id === m.admin_id && me.nama ? me.nama : "Admin #" + m.admin_id;
+    }
+
+    function renderMutations(res) {
+        var body = $("mutationsTable");
+        if (!res.ok) { A.tableMessage(body, 7, "Mutasi gagal dimuat", A.errorText(res)); return []; }
+        var list = res.data.items;
+        $("mutationsCount").textContent = "(" + A.formatNumber(res.data.pagination.total || 0) + ")" +
+                                          (res.data.truncated ? " · menampilkan " + list.length + " terbaru" : "");
+        if (!list.length) { A.tableMessage(body, 7, "Belum ada mutasi stok", "pada periode ini."); return list; }
+        A.clear(body);
+        list.forEach(function (m) {
+            var naik = m.stok_sesudah >= m.stok_sebelum;
+            body.appendChild(el("tr", null, [
+                el("td", { className: "is-nowrap", text: A.formatDateTime(m.tanggal_mutasi) }),
+                el("td", { className: "ad-cell-main", text: m.nama_produk || "-" }),
+                el("td", null, A.mutationBadge(m.jenis_mutasi)),
+                el("td", { className: "is-num " + (naik ? "ad-qty-in" : "ad-qty-out"), text: (naik ? "+" : "\u2212") + m.jumlah }),
+                el("td", { className: "is-num is-nowrap", text: m.stok_sebelum + " \u2192 " + m.stok_sesudah }),
+                el("td", { text: m.keterangan || "-" }),
+                el("td", { text: adminLabel(m) })
+            ]));
+        });
+        return list;
+    }
+
+    function setLoading() {
+        $("reportStats").textContent = "";
+        A.loadingRow($("salesTable"), 3);
+        A.loadingRow($("bestTable"), 4);
+        A.loadingRow($("ordersTable"), 7);
+        A.loadingRow($("stockTable"), 7);
+        A.loadingRow($("mutationsTable"), 7);
+        $("ordersCount").textContent = "";
+        $("mutationsCount").textContent = "";
+        $("stockCount").textContent = "";
+        $("stockWarning").hidden = true;
     }
 
     function render() {
-        var allOrders = Store.listOrders();
-        var allMutations = Store.listMutations();
-        var range = getRange(allOrders, allMutations);
-        var orders = allOrders.filter(function (o) { return inRange(o.createdAt, range); });
-        var mutations = allMutations.filter(function (m) { return inRange(m.createdAt, range); }).reverse();
-        var revenueOrders = orders.filter(Store.isRevenue);
-        var s = Store.summarize(orders);
+        var no = ++loadNo;
+        var range = getRange();
+        var q = A.query({ dari: range.dari, sampai: range.sampai });
+        setLoading();
+        Promise.all([
+            Api.get("/api/admin/laporan" + q),
+            A.fetchAll("/api/admin/pesanan" + q, MAX_ROWS_PAGES),
+            A.fetchAll("/api/admin/produk", STOCK_MAX_PAGES),
+            A.fetchAll("/api/admin/mutasi-stok" + q, MAX_ROWS_PAGES)
+        ]).then(function (r) {
+            if (no !== loadNo) return;
+            var lap = r[0];
+            if (!lap.ok) {
+                if (lap.status === 401) return;
+                A.blockMessage($("salesChart"), "Laporan gagal dimuat", A.errorText(lap), render);
+                [["salesTable", 3], ["bestTable", 4], ["ordersTable", 7], ["stockTable", 7], ["mutationsTable", 7]]
+                    .forEach(function (t) { A.tableMessage($(t[0]), t[1], "", A.errorText(lap)); });
+                current = null;
+                return;
+            }
+            var data = lap.data;
+            $("periodLabel").textContent = A.formatDate(data.dari + "T00:00:00") + " \u2013 " + A.formatDate(data.sampai + "T00:00:00");
+            var note = $("noDataNote");
+            note.hidden = data.pesanan_dibuat.total > 0 || data.pendapatan.jumlah_pesanan > 0;
+            A.clear(note).appendChild(el("span", null, [el("strong", { text: "Belum ada transaksi pada periode ini." }),
+                " Laporan penjualan terisi setelah pesanan selesai (bukti penerimaan disetujui Admin). Laporan stok tetap dapat digunakan."]));
 
-        $("periodLabel").textContent = A.formatDate(range.from.toISOString()) + " – " + A.formatDate(range.to.toISOString());
-
-        var note = $("noDataNote");
-        note.hidden = allOrders.length > 0;
-        note.innerHTML = "<span><strong>Belum tersedia transaksi.</strong> Laporan penjualan dan pesanan akan terisi setelah " +
-                         "Customer menyelesaikan checkout dan Admin memverifikasi pembayaran. Laporan stok sudah dapat digunakan.</span>";
-
-        // 1. Ringkasan pendapatan
-        var avg = s.verifiedOrders ? Math.round(s.revenue / s.verifiedOrders) : 0;
-        var cards = [
-            ["Pendapatan", A.formatRupiah(s.revenue), "Pembayaran terverifikasi", "is-maroon"],
-            ["Jumlah Pesanan", A.formatNumber(s.totalOrders), "Semua status", ""],
-            ["Pesanan Terverifikasi", A.formatNumber(s.verifiedOrders), "Dihitung sebagai penjualan", "is-ok"],
-            ["Rata-rata Pesanan", A.formatRupiah(avg), "Per pesanan terverifikasi", ""],
-            ["Item Terjual", A.formatNumber(s.itemsSold), "Dari pesanan terverifikasi", ""],
-            ["Dibatalkan", A.formatNumber(s.cancelled), "Tidak dihitung pendapatan", "is-danger"]
-        ];
-        $("reportStats").innerHTML = cards.map(function (c) {
-            return '<article class="ad-stat ' + c[3] + '"><p class="ad-stat-label">' + c[0] + '</p>' +
-                   '<p class="ad-stat-value">' + c[1] + '</p><p class="ad-stat-hint">' + c[2] + "</p></article>";
-        }).join("");
-
-        // 2. Penjualan (per hari; per bulan jika rentang > 62 hari)
-        var days = Math.round((range.to - range.from) / 86400000) + 1;
-        var mode = days > 62 ? "month" : "day";
-        var points = A.salesSeries(orders, mode, range.from, range.to);
-        A.renderBarChart($("salesChart"), points);
-        var salesRows = points.filter(function (p) { return p.orders > 0; });
-        $("salesTable").innerHTML = salesRows.length ? salesRows.map(function (p) {
-            return "<tr><td>" + esc(p.label) + '</td><td class="is-num">' + p.orders + '</td><td class="is-num ad-cell-main">' +
-                   A.formatRupiah(p.value) + "</td></tr>";
-        }).join("") + '<tr><td class="ad-cell-main">Total</td><td class="is-num ad-cell-main">' + s.verifiedOrders +
-            '</td><td class="is-num ad-cell-main">' + A.formatRupiah(s.revenue) + "</td></tr>"
-            : emptyRow(3, "<strong>Belum ada penjualan terverifikasi</strong>pada periode ini.");
-
-        // 3. Pesanan
-        $("ordersTable").innerHTML = orders.length ? orders.map(function (o) {
-            return '<tr><td class="is-nowrap"><a class="ad-link" href="order-detail.html?id=' + encodeURIComponent(o.id) + '">' + esc(o.id) + "</a></td>" +
-                   '<td class="is-nowrap">' + esc(A.formatDateTime(o.createdAt)) + "</td>" +
-                   "<td>" + esc(o.customer.name || "-") + "</td>" +
-                   '<td class="is-num">' + o.items.reduce(function (n, i) { return n + i.qty; }, 0) + "</td>" +
-                   '<td class="is-num">' + A.formatRupiah(o.total) + "</td>" +
-                   "<td>" + A.paymentBadge(o.payment.status, o.status) + "</td><td>" + A.orderBadge(o.status) + "</td></tr>";
-        }).join("") : emptyRow(7, "<strong>Belum ada pesanan</strong>pada periode ini.");
-
-        // 4. Produk terlaris
-        var best = {};
-        revenueOrders.forEach(function (o) {
-            o.items.forEach(function (i) {
-                var key = i.productId || i.name;
-                if (!best[key]) best[key] = { name: i.name, qty: 0, revenue: 0 };
-                best[key].qty += i.qty;
-                best[key].revenue += i.subtotal;
-            });
+            var flow = {};
+            data.arus_stok.forEach(function (f) { flow[f.produk_id] = f; });
+            renderSummary(data);
+            var salesRows = renderSales(data);
+            renderBest(data.produk_terlaris);
+            renderStatus(data.pesanan_dibuat);
+            current = {
+                range: { dari: data.dari, sampai: data.sampai }, q: q, data: data, salesRows: salesRows, flow: flow,
+                orders: renderOrders(r[1]), stock: renderStock(r[2], flow), mutations: renderMutations(r[3])
+            };
         });
-        var bestList = Object.keys(best).map(function (k) { return best[k]; })
-            .sort(function (a, b) { return b.qty - a.qty || b.revenue - a.revenue; });
-        $("bestTable").innerHTML = bestList.length ? bestList.slice(0, 10).map(function (b, i) {
-            return "<tr><td>" + (i + 1) + '</td><td class="ad-cell-main">' + esc(b.name) + '</td><td class="is-num">' + b.qty +
-                   '</td><td class="is-num">' + A.formatRupiah(b.revenue) + "</td></tr>";
-        }).join("") : emptyRow(4, "<strong>Belum ada produk terjual</strong>pada periode ini.");
-
-        // Status pesanan
-        var statuses = [
-            ["Menunggu Verifikasi", s.pendingVerification, "warn"],
-            ["Menunggu Pembayaran", s.waitingPayment, "danger"],
-            ["Diproses", s.processing, "info"],
-            ["Dikirim", s.shipped, "maroon"],
-            ["Selesai", s.completed, "ok"],
-            ["Dibatalkan", s.cancelled, "muted"]
-        ];
-        $("statusSummary").innerHTML = '<ul class="ad-list">' + statuses.map(function (st) {
-            return "<li>" + A.badge(st[0], st[2]) + '<strong>' + st[1] + "</strong></li>";
-        }).join("") + "</ul>";
-
-        // 5. Stok
-        var products = Catalog.load();
-        var flow = {};
-        mutations.forEach(function (m) {
-            var f = flow[m.productId] || (flow[m.productId] = { in: 0, out: 0 });
-            if (m.type === "Masuk") f.in += m.qty; else f.out += m.qty;
-        });
-        $("stockTable").innerHTML = products.length ? products.map(function (p) {
-            var f = flow[p.id] || { in: 0, out: 0 };
-            return '<tr><td class="ad-cell-main">' + esc(p.name) + "</td><td>" + esc(p.category) + "</td>" +
-                   '<td class="is-num ad-qty-in">' + (f.in ? "+" + f.in : "0") + '</td><td class="is-num ad-qty-out">' +
-                   (f.out ? "&minus;" + f.out : "0") + '</td><td class="is-num ad-cell-main">' + Store.stockOf(p) + "</td><td>" +
-                   A.stockBadge(Store.stockOf(p)) + "</td></tr>";
-        }).join("") : emptyRow(6, "Belum ada produk.");
-
-        // 6. Mutasi
-        $("mutationsTable").innerHTML = mutations.length ? mutations.map(function (m) {
-            var isIn = m.type === "Masuk";
-            return '<tr><td class="is-nowrap">' + esc(A.formatDateTime(m.createdAt)) + '</td><td class="ad-cell-main">' + esc(m.productName) +
-                   "</td><td>" + A.badge(m.type, isIn ? "ok" : "danger") + '</td><td class="is-num ' + (isIn ? "ad-qty-in" : "ad-qty-out") + '">' +
-                   (isIn ? "+" : "&minus;") + m.qty + '</td><td class="is-num is-nowrap">' + m.stockBefore + " &rarr; " + m.stockAfter +
-                   "</td><td>" + esc(m.note || "-") + "</td><td>" + esc(m.admin || "-") + "</td></tr>";
-        }).join("") : emptyRow(7, "<strong>Belum ada mutasi stok</strong>pada periode ini.");
-
-        current = { range: range, orders: orders, salesRows: salesRows, bestList: bestList, products: products, flow: flow, mutations: mutations, s: s };
     }
 
     /* ---------------- Ekspor CSV ---------------- */
 
-    function exportCsv(type) {
-        if (!current) return;
-        var c = current, rows, name;
-        var suffix = c.range.fromKey + "_" + c.range.toKey;
-        if (type === "sales") {
-            rows = [["Periode", "Pesanan Terverifikasi", "Pendapatan (Rp)"]].concat(c.salesRows.map(function (p) {
-                return [p.label, p.orders, p.value];
-            }));
-            rows.push(["Total", c.s.verifiedOrders, c.s.revenue]);
-            name = "laporan-penjualan";
-        } else if (type === "orders") {
-            rows = [["ID Pesanan", "Tanggal", "Customer", "Telepon", "Alamat", "Produk", "Total (Rp)", "Metode", "Status Pembayaran", "Status Pesanan"]]
-                .concat(c.orders.map(function (o) {
-                    return [o.id, A.formatDateTime(o.createdAt), o.customer.name, o.customer.phone, o.customer.address,
-                            o.items.map(function (i) { return i.name + " x" + i.qty; }).join("; "), o.total, o.payment.method,
-                            Store.PAYMENT_STATUS[o.payment.status], Store.ORDER_STATUS[o.status]];
-                }));
-            name = "laporan-pesanan";
-        } else if (type === "best") {
-            rows = [["Peringkat", "Produk", "Terjual", "Pendapatan (Rp)"]].concat(c.bestList.map(function (b, i) {
-                return [i + 1, b.name, b.qty, b.revenue];
-            }));
-            name = "produk-terlaris";
-        } else if (type === "stock") {
-            rows = [["ID Produk", "Produk", "Kategori", "Masuk", "Keluar", "Stok Saat Ini", "Status"]].concat(c.products.map(function (p) {
-                var f = c.flow[p.id] || { in: 0, out: 0 };
-                return [p.id, p.name, p.category, f.in, f.out, Store.stockOf(p), Store.stockStatus(Store.stockOf(p)).label];
-            }));
-            name = "laporan-stok";
-        } else {
-            rows = [["Tanggal", "Produk", "Jenis", "Jumlah", "Stok Sebelum", "Stok Sesudah", "Keterangan", "Admin", "ID Pesanan"]]
-                .concat(c.mutations.map(function (m) {
-                    return [A.formatDateTime(m.createdAt), m.productName, m.type, m.qty, m.stockBefore, m.stockAfter, m.note, m.admin, m.orderId || ""];
-                }));
-            name = "laporan-mutasi-stok";
-        }
+    function orderRow(o) {
+        return [A.orderNo(o.pesanan_id), A.formatDateTime(o.tanggal_pesanan), o.customer && o.customer.nama,
+                o.customer && o.customer.email, (o.produk || []).join("; "), o.jumlah_item, o.total_harga,
+                A.PAYMENT_STATUS[o.status_pembayaran] || o.status_pembayaran || "-", A.ORDER_STATUS[o.status_pesanan] || o.status_pesanan];
+    }
+
+    function mutationRow(m) {
+        return [A.formatDateTime(m.tanggal_mutasi), m.nama_produk, m.jenis_mutasi, m.jumlah, m.stok_sebelum, m.stok_sesudah,
+                m.keterangan, adminLabel(m), m.pesanan_id ? A.orderNo(m.pesanan_id) : ""];
+    }
+
+    var ORDER_HEAD = ["No. Pesanan", "Tanggal", "Customer", "Email", "Produk", "Item", "Total (Rp)", "Status Pembayaran", "Status Pesanan"];
+    var MUTATION_HEAD = ["Tanggal", "Produk", "Jenis", "Jumlah", "Stok Sebelum", "Stok Sesudah", "Keterangan", "Admin", "No. Pesanan"];
+
+    // Unduh CSV. lengkap=false -> nama file & notifikasi menandai data tidak lengkap.
+    function saveCsv(c, name, rows, lengkap, total) {
+        var suffix = c.range.dari + "_" + c.range.sampai + (lengkap ? "" : "_TIDAK-LENGKAP");
         A.downloadCsv("sweetiis-" + name + "_" + suffix + ".csv", rows);
-        A.toast("CSV diunduh", (rows.length - 1) + " baris data.");
+        var n = rows.length - 1;
+        if (lengkap) {
+            A.toast("CSV diunduh", A.formatNumber(n) + " baris data.");
+        } else {
+            A.toast("CSV TIDAK LENGKAP", "Hanya " + A.formatNumber(n) + " dari " + A.formatNumber(total) +
+                    " baris yang berhasil diambil (batas pengaman). File diberi akhiran _TIDAK-LENGKAP.", "error");
+        }
+    }
+
+    // Pesanan / mutasi: ambil ulang SEMUA halaman sesuai periode laporan yang tampil
+    function exportFull(c, type, button) {
+        var path = type === "orders" ? "/api/admin/pesanan" : "/api/admin/mutasi-stok";
+        A.busy(button, true, "Menyiapkan...");
+        return A.fetchAll(path + c.q, EXPORT_MAX_PAGES).then(function (res) {
+            A.busy(button, false);
+            if (!res.ok) {
+                if (res.status !== 401) A.toast("CSV gagal dibuat", A.errorText(res), "error");
+                return;
+            }
+            var items = res.data.items;
+            var total = Number((res.data.pagination || {}).total) || 0;
+            var lengkap = !res.data.truncated && items.length >= total;
+            var rows = type === "orders"
+                ? [ORDER_HEAD].concat(items.map(orderRow))
+                : [MUTATION_HEAD].concat(items.map(mutationRow));
+            saveCsv(c, type === "orders" ? "laporan-pesanan" : "laporan-mutasi-stok", rows, lengkap, total);
+        });
+    }
+
+    function exportCsv(type, button) {
+        if (!current) { A.toast("Laporan belum dimuat", "Tunggu data selesai dimuat.", "error"); return; }
+        var c = current, rows;
+        if (type === "orders" || type === "mutations") { exportFull(c, type, button); return; }
+        if (type === "sales") {
+            rows = [["Periode", "Pesanan Selesai", "Pendapatan (Rp)"]].concat(c.salesRows.map(function (p) { return [p.label, p.orders, p.value]; }));
+            rows.push(["Total", c.data.pendapatan.jumlah_pesanan, c.data.pendapatan.total]);
+            saveCsv(c, "laporan-penjualan", rows, true);
+        } else if (type === "best") {
+            rows = [["Peringkat", "Produk", "Terjual", "Pendapatan (Rp)"]].concat(c.data.produk_terlaris.map(function (b, i) {
+                return [i + 1, b.nama_produk, b.terjual, b.pendapatan];
+            }));
+            saveCsv(c, "produk-terlaris", rows, true);
+        } else if (type === "stock") {
+            if (!c.stock) { A.toast("CSV stok tidak dibuat", "Data stok gagal dimuat. Muat ulang halaman lalu coba lagi.", "error"); return; }
+            rows = [["ID Produk", "Produk", "Kategori", "Masuk", "Keluar", "Penyesuaian", "Stok Saat Ini", "Status"]].concat(c.stock.items.map(function (p) {
+                var f = c.flow[p.produk_id] || { masuk: 0, keluar: 0, penyesuaian: 0 };
+                return [p.produk_id, p.nama_produk, p.nama_kategori, f.masuk, f.keluar, f.penyesuaian, p.stok, A.stockStatus(p.stok).label];
+            }));
+            saveCsv(c, "laporan-stok", rows, c.stock.lengkap, c.stock.total);
+        }
     }
 
     /* ---------------- Event ---------------- */
@@ -215,7 +346,7 @@
         var custom = this.value === "custom";
         $("customRange").hidden = !custom;
         if (custom && !$("reportFrom").value) {
-            var t = A.dateKey(new Date().toISOString());
+            var t = A.dateKey(new Date());
             $("reportFrom").value = t;
             $("reportTo").value = t;
         }
@@ -224,11 +355,9 @@
     ["reportFrom", "reportTo"].forEach(function (id) { $(id).addEventListener("change", render); });
     document.addEventListener("click", function (e) {
         var btn = e.target.closest("[data-export]");
-        if (btn) exportCsv(btn.getAttribute("data-export"));
-    });
-    window.addEventListener("storage", function (e) {
-        if (e.key === Store.ORDERS_KEY || e.key === Store.MUTATIONS_KEY || e.key === Catalog.STORAGE_KEY) render();
+        if (btn && !btn.disabled) exportCsv(btn.getAttribute("data-export"), btn);
     });
 
+    if (window.SweetiisAdminAuth) window.SweetiisAdminAuth.ready().then(function (s) { me = s && s.admin ? s.admin : null; });
     render();
 })();

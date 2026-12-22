@@ -1,0 +1,238 @@
+/* =========================================================
+   SWEETIIS - INFO PEMBAYARAN (payment-info.js)
+   QRIS dan Bank Mandiri - Virtual Account di cart.html dan
+   payment-proof.html. Kartu bank memakai .bank-card / .bank-header /
+   .va-section / .copy-box dari style.css; di sini hanya tambahannya.
+========================================================= */
+
+.pay-panel,
+#qris-box.pay-panel,
+.co-pay-info .pay-panel{
+    margin-top:20px;
+    text-align:left;
+}
+
+.pay-panel-title{
+    margin:0 0 12px;
+    font-size:18px;
+    font-weight:600;
+    color:#2D2D2D;
+    text-align:center;
+}
+
+/* ---------- QRIS ---------- */
+
+.pay-qris-figure{
+    margin:0 auto 16px;
+    text-align:center;
+}
+
+.pay-qris-img{
+    display:block;
+    width:230px; /* ukuran asli gambar: tidak diperbesar agar QR tetap tajam */
+    max-width:100%;
+    height:auto;
+    margin:0 auto;
+    border-radius:15px;
+    border:1px solid #E6E1DA;
+    background:#FFFFFF;
+}
+
+.pay-qris-open{
+    display:inline-block;
+    margin-top:10px;
+    font-size:13px;
+    color:#8D2E43;
+    text-decoration:underline;
+}
+
+/* ---------- Bank Mandiri - Virtual Account ---------- */
+
+.pay-va-card{
+    margin:0;
+}
+
+.pay-va-card .bank-header{
+    margin-bottom:16px;
+}
+
+.pay-va-card .bank-header img.pay-va-logo{
+    width:56px;
+    height:auto;
+    padding:6px;
+    border-radius:10px;
+    background:#F3F1ED;
+    flex-shrink:0;
+}
+
+.pay-va-card .bank-header{
+    gap:12px;
+}
+
+.pay-va-card .bank-header h4{
+    font-size:18px;
+    line-height:1.3;
+}
+
+.pay-va-card .bank-header p{
+    font-size:13px;
+}
+
+.pay-field-label{
+    display:block;
+    margin-bottom:8px;
+    color:#555;
+    font-size:14px;
+}
+
+/* Nomor tidak pernah terpecah; bila kolom sempit, tombol Salin turun
+   ke baris berikutnya dan tetap rata kanan. */
+.pay-va-card .copy-box,
+.checkout-container .pay-va-card .copy-box{
+    flex-wrap:wrap;
+    justify-content:space-between;
+    gap:6px 12px;
+    padding:14px 14px 12px;
+}
+
+.pay-va-card .copy-box span,
+.checkout-container .pay-va-card .copy-box span{
+    font-size:18px;
+    letter-spacing:0.3px;
+    white-space:nowrap;
+    font-variant-numeric:tabular-nums;
+}
+
+.pay-va-card .copy-box .pay-copy{
+    margin-left:auto;
+}
+
+.pay-va-card .copy-box span.pay-va-total{
+    color:#8D2E43;
+}
+
+.pay-copy{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    flex-shrink:0;
+    padding:6px 8px;
+    border:none;
+    border-radius:8px;
+    background:none;
+    color:#005EFF;
+    font:inherit;
+    font-size:14px;
+    font-weight:500;
+    cursor:pointer;
+}
+
+.pay-copy:hover,
+.pay-copy:focus-visible{
+    background:#E8EFFF;
+    outline:none;
+}
+
+.pay-copy.is-copied{
+    color:#1E7B34;
+}
+
+.pay-copy svg{
+    width:16px;
+    height:16px;
+    fill:none;
+    stroke:currentColor;
+    stroke-width:2;
+}
+
+/* ---------- Instruksi ---------- */
+
+.pay-steps{
+    margin:16px 0 0;
+    padding-left:20px;
+    font-size:14px;
+    line-height:1.6;
+    color:#444;
+}
+
+.pay-steps li + li{
+    margin-top:6px;
+}
+
+.pay-amount-text{
+    color:#8D2E43;
+    white-space:nowrap;
+}
+
+@media (max-width:480px){
+    .pay-va-card .bank-header h4{
+        font-size:17px;
+    }
+}
+
+/* ---------- Status: menunggu konfirmasi keaktifan ----------
+   Dirender payment-info.js selama CONFIG.aktif = false. */
+
+.pay-pending{
+    margin:0 0 16px;
+    padding:12px 14px;
+    border:1px solid #E0A800;
+    border-left:5px solid #C77700;
+    border-radius:10px;
+    background:#FFF6DB;
+    color:#5A3B00;
+    text-align:left;
+}
+
+.pay-pending-general{
+    margin:16px 0;
+}
+
+.pay-pending-title{
+    display:block;
+    margin-bottom:4px;
+    font-size:15px;
+    font-weight:700;
+    color:#7A4300;
+}
+
+.pay-pending-text{
+    margin:0;
+    font-size:14px;
+    line-height:1.55;
+}
+
+.pay-pending-link{
+    color:#8D2E43;
+    font-weight:600;
+    text-decoration:underline;
+    white-space:nowrap;
+}
+
+.pay-pending-badge{
+    display:inline-block;
+    margin-top:10px;
+    padding:4px 10px;
+    border-radius:999px;
+    background:#FFF6DB;
+    border:1px solid #E0A800;
+    color:#7A4300;
+    font-size:13px;
+    font-weight:600;
+}
+
+.pay-qris-figure .pay-qris-open{
+    display:block;
+    margin:8px auto 0;
+}
+
+.pay-steps-note{
+    margin:16px 0 0;
+    font-size:13px;
+    font-style:italic;
+    color:#7A4300;
+}
+
+.pay-steps-wrap .pay-steps{
+    margin-top:6px;
+}

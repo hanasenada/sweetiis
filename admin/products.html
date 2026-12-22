@@ -1,8 +1,10 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <!-- Hanya bisa dibuka setelah login Admin (lihat ../admin-auth.js) -->
-    <script src="../admin-auth.js?v=3" data-admin-guard></script>
+    <!-- Hanya dikirim server kepada session Admin (backend/routes/frontend.py);
+         admin-auth.js menangani session yang berakhir selama halaman terbuka -->
+    <script src="../api-client.js"></script>
+    <script src="../admin-auth.js?v=4" data-admin-guard></script>
     <script src="../toast.js?v=3" defer></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -40,10 +42,16 @@
                     <p>Manage your product catalog.</p>
                 </div>
 
-                <button type="button" class="pr-btn-primary" id="addProductBtn">
-                    <svg class="db-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                    Add Product
-                </button>
+                <div class="pr-heading-actions">
+                    <button type="button" class="pr-btn-outline" id="manageCategoryBtn">
+                        Manage Categories
+                    </button>
+
+                    <button type="button" class="pr-btn-primary" id="addProductBtn">
+                        <svg class="db-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        Add Product
+                    </button>
+                </div>
             </section>
 
             <!-- Card: toolbar + tabel + pagination -->
@@ -64,10 +72,9 @@
 
                         <div class="pr-filter-panel" id="filterPanel" hidden>
                             <p class="pr-filter-title">Category</p>
-                            <div class="pr-chips" data-filter="category">
+                            <!-- Diisi products.js dari GET /api/admin/kategori -->
+                            <div class="pr-chips" data-filter="category" id="categoryChips">
                                 <button type="button" class="pr-chip is-active" data-value="all">All</button>
-                                <button type="button" class="pr-chip" data-value="Makanan">Makanan</button>
-                                <button type="button" class="pr-chip" data-value="Minuman">Minuman</button>
                             </div>
 
                             <p class="pr-filter-title">Status</p>
@@ -89,6 +96,7 @@
                                 <th class="pr-col-product">Product</th>
                                 <th class="pr-col-category">Category</th>
                                 <th class="pr-col-price">Price</th>
+                                <th class="pr-col-stock">Stock</th>
                                 <th class="pr-col-status">Status</th>
                                 <th class="pr-col-action">Action</th>
                             </tr>
@@ -130,33 +138,33 @@
                             <div class="pr-image-actions">
                                 <label class="pr-btn-outline pr-btn-sm">
                                     Choose Image
-                                    <input type="file" id="productImage" accept="image/*" hidden>
+                                    <input type="file" id="productImage" accept="image/jpeg,image/png,image/webp" hidden>
                                 </label>
                                 <button type="button" class="pr-link-btn" id="removeImageBtn">Remove image</button>
-                                <small>JPG atau PNG. Gambar akan diperkecil otomatis.</small>
+                                <small>JPG, PNG, atau WEBP, maks. 5 MB. Diunggah ke server saat produk disimpan.</small>
                             </div>
                         </div>
+                        <small class="pr-error" id="imageError"></small>
                     </div>
 
                     <div class="pr-field">
                         <label class="pr-label" for="productName">Product Name</label>
-                        <input type="text" id="productName" maxlength="60" placeholder="Contoh: Brownies Cokelat">
+                        <input type="text" id="productName" maxlength="150" placeholder="Contoh: Brownies Cokelat">
                         <small class="pr-error" id="nameError"></small>
                     </div>
 
                     <div class="pr-field">
                         <label class="pr-label" for="productDesc">Description</label>
-                        <textarea id="productDesc" rows="2" maxlength="120" placeholder="Deskripsi singkat produk"></textarea>
+                        <textarea id="productDesc" rows="2" maxlength="1000" placeholder="Deskripsi singkat produk"></textarea>
                         <small class="pr-error" id="descError"></small>
                     </div>
 
                     <div class="pr-field-row">
                         <div class="pr-field">
                             <label class="pr-label" for="productCategory">Category</label>
-                            <select id="productCategory">
-                                <option value="Makanan">Makanan</option>
-                                <option value="Minuman">Minuman</option>
-                            </select>
+                            <!-- Diisi products.js dari GET /api/admin/kategori -->
+                            <select id="productCategory"></select>
+                            <small class="pr-error" id="categoryError"></small>
                         </div>
 
                         <div class="pr-field">
@@ -164,6 +172,19 @@
                             <input type="number" id="productPrice" min="1" step="1" inputmode="numeric" placeholder="15000">
                             <small class="pr-error" id="priceError"></small>
                         </div>
+                    </div>
+
+                    <!-- Stok awal hanya saat Add (dicatat backend sebagai mutasi "Masuk").
+                         Saat Edit stok hanya ditampilkan: ubah lewat Manage Inventory. -->
+                    <div class="pr-field" id="stockField">
+                        <label class="pr-label" for="productStock">Initial Stock</label>
+                        <input type="number" id="productStock" min="0" step="1" inputmode="numeric" placeholder="0">
+                        <small class="pr-error" id="stockError"></small>
+                    </div>
+
+                    <div class="pr-field" id="stockInfoField" hidden>
+                        <span class="pr-label">Stock</span>
+                        <p class="pr-stock-info" id="stockInfo"></p>
                     </div>
 
                     <div class="pr-field">
@@ -197,6 +218,41 @@
             <div class="pr-modal-footer pr-modal-footer-center">
                 <button type="button" class="pr-btn-outline" data-close>Cancel</button>
                 <button type="button" class="pr-btn-primary" id="confirmDeleteBtn">Delete</button>
+                <!-- Tampil jika backend menolak hapus (produk sudah punya riwayat) -->
+                <button type="button" class="pr-btn-primary" id="draftInsteadBtn" hidden>Ubah ke Draft</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= MODAL: KELOLA KATEGORI ================= -->
+    <div class="pr-modal" id="categoryModal" hidden>
+        <div class="pr-modal-backdrop" data-close></div>
+
+        <div class="pr-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="categoryModalTitle">
+            <div class="pr-modal-header">
+                <h2 id="categoryModalTitle">Manage Categories</h2>
+                <button type="button" class="pr-modal-close" data-close aria-label="Close">
+                    <svg class="db-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+
+            <div class="pr-modal-body">
+                <form class="pr-category-form" id="categoryForm" novalidate>
+                    <div class="pr-field">
+                        <label class="pr-label" for="categoryName" id="categoryFormLabel">New Category</label>
+                        <div class="pr-category-row">
+                            <input type="text" id="categoryName" maxlength="100" placeholder="Contoh: Dessert">
+                            <button type="submit" class="pr-btn-primary pr-btn-sm" id="saveCategoryBtn">Add</button>
+                            <button type="button" class="pr-btn-outline pr-btn-sm" id="cancelCategoryEdit" hidden>Cancel</button>
+                        </div>
+                        <small class="pr-error" id="categoryNameError"></small>
+                    </div>
+                </form>
+
+                <ul class="pr-category-list" id="categoryList" aria-live="polite">
+                    <!-- Diisi products.js -->
+                </ul>
+                <p class="pr-category-note">Kategori yang masih dipakai produk tidak dapat dihapus.</p>
             </div>
         </div>
     </div>
@@ -204,8 +260,7 @@
     <!-- Notifikasi singkat -->
     <div class="pr-toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-    <!-- Katalog produk bersama (Admin & Customer) -->
-    <script src="../products-data.js"></script>
+    <!-- Data produk & kategori dari backend lewat ../api-client.js (dimuat di head) -->
     <script src="admin-shell.js"></script>
     <script src="products.js"></script>
 

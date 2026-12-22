@@ -1,24 +1,34 @@
 /* =========================================================
    SWEETIIS - PROFIL PELANGGAN (profile.html)
 
-   Data diambil dari akun Customer yang sedang login
-   (customer-account.js, localStorage "sweetiisCustomers" - mode demo,
-   belum dari database). Data yang memang belum ada tampil sebagai
-   "Belum tersedia".
+   Data diambil dari akun Customer yang sedang login menurut SERVER
+   (GET /api/auth/me lewat customer-session.js). Nama, No. HP, dan jenis
+   kelamin disimpan lewat PATCH /api/customer/profil (customer-account.js);
+   pemiliknya ditentukan session di server. Data yang memang belum ada
+   tampil sebagai "Not available".
+
+   Bahasa: seluruh teks halaman Profile berbahasa Inggris. Pesan dari
+   customer-account.js, api-client.js, dan server (dipakai bersama halaman
+   lain, berbahasa Indonesia) diterjemahkan di sini lewat toEnglish();
+   pesan yang tidak dikenal diganti pesan umum berbahasa Inggris.
+   Nilai jenis_kelamin tetap disimpan apa adanya (Laki-laki/Perempuan);
+   hanya teks tampilannya yang menjadi Male/Female.
+
+   Halaman ini tidak lagi menampilkan/mengelola alamat. Kolom alamat di
+   database, alamat checkout, dan snapshot alamat pesanan tidak berubah.
 
    Titik integrasi (dipanggil setelah data diterima dari backend):
 
      SweetiisProfile.setCustomer(customer)
 
-   Nama field mengikuti tabel customer di
-   database/02_create_tables.sql: nama, email, no_telepon, alamat,
-   ditambah jenis_kelamin (kolomnya belum ada di database).
+   Nama field mengikuti tabel customer: nama, email, no_telepon,
+   jenis_kelamin.
    Data dianggap valid jika nama atau email terisi; selain itu
    (mis. null atau {}) halaman kembali ke tampilan tanpa data.
    Jika response backend memakai nama field lain, sesuaikan di
    pemanggilnya. Jangan kirim password_hash ke browser.
 
-   Badge "Pelanggan Setia" hanya tampil jika pelanggan_setia bernilai
+   Badge "Loyal Customer" hanya tampil jika pelanggan_setia bernilai
    true. Tabel customer belum memiliki data loyalitas, jadi badge
    belum tampil untuk siapa pun; nama field disepakati dengan backend.
 ========================================================= */
@@ -43,6 +53,39 @@
         }).join("");
     }
 
+    var NOT_AVAILABLE = "Not available";
+    var GENDER_LABEL = { "Laki-laki": "Male", "Perempuan": "Female" };
+
+    // Pesan berbahasa Indonesia dari modul bersama / server -> English
+    var MESSAGES = {
+        "Nama lengkap wajib diisi.": "Full name is required.",
+        "Nama tidak boleh mengandung angka.": "Name cannot contain numbers.",
+        "Nama hanya boleh berisi huruf, spasi, titik, tanda hubung (-), atau apostrof (').":
+            "Name may only contain letters, spaces, periods, hyphens (-), or apostrophes (').",
+        "Nama maksimal 100 karakter.": "Name must be 100 characters or fewer.",
+        "Nomor HP wajib diisi.": "Phone number is required.",
+        "Nomor HP hanya boleh berisi angka.": "Phone number may only contain digits.",
+        "Nomor HP harus terdiri dari 8\u201315 angka.": "Phone number must be 8\u201315 digits.",
+        "Pilih jenis kelamin.": "Please select a gender.",
+        "Jenis kelamin harus Laki-laki atau Perempuan.": "Gender must be Male or Female.",
+        "Nilai harus berupa teks.": "Value must be text.",
+        "Tidak dapat terhubung ke server. Periksa koneksi Anda, lalu coba lagi.":
+            "Cannot connect to the server. Check your connection and try again.",
+        "Server terlalu lama merespons. Coba lagi sebentar lagi.":
+            "The server took too long to respond. Please try again shortly.",
+        "Terjadi kesalahan. Silakan coba lagi.": "Something went wrong. Please try again."
+    };
+    var GENERIC = "Something went wrong. Please try again.";
+
+    function toEnglish(message) {
+        var text = clean(message);
+        if (!text) return "";
+        if (MESSAGES[text]) return MESSAGES[text];
+        // Sudah berbahasa Inggris (pesan halaman ini sendiri)
+        for (var key in MESSAGES) { if (MESSAGES[key] === text) return text; }
+        return GENERIC;
+    }
+
     // Valid hanya jika nama atau email terisi
     function isValid(customer) {
         return !!customer && !!(clean(customer.nama) || clean(customer.email));
@@ -52,69 +95,105 @@
         var valid = isValid(customer);
         var data = valid ? customer : {};
         var name = clean(data.nama);
-        var address = clean(data.alamat);
+        var gender = clean(data.jenis_kelamin);
 
         byId("profileNotice").hidden = valid;
         byId("profileBadge").hidden = data.pelanggan_setia !== true;
         byId("profileInitials").textContent = initials(name);
-        byId("profileName").textContent = name || "Pelanggan Sweetiis";
-        byId("profileEmail").textContent = clean(data.email) || "Belum tersedia";
-        byId("profilePhone").textContent = clean(data.no_telepon) || "Belum tersedia";
-        byId("profileGender").textContent = clean(data.jenis_kelamin) || "Belum tersedia";
-        byId("profileAddress").textContent = address || "Belum ada alamat tersimpan.";
-        byId("profileAddressTag").hidden = !address;
-        showAddressControls(address);
+        byId("profileName").textContent = name || "Sweetiis Customer";
+        byId("profileEmail").textContent = clean(data.email) || NOT_AVAILABLE;
+        byId("profilePhone").textContent = clean(data.no_telepon) || NOT_AVAILABLE;
+        byId("profileGender").textContent = GENDER_LABEL[gender] || gender || NOT_AVAILABLE;
+        showInfoControls();
     }
 
-    /* ---------------- Tambah / ubah alamat ---------------- */
+    /* ---------------- Ubah nama, No. HP, jenis kelamin ---------------- */
 
-    var form = byId("addressForm");
+    var infoForm = byId("infoForm");
+    var INFO_FIELDS = { nama: "infoName", no_telepon: "infoPhone", jenis_kelamin: "infoGender" };
 
-    // Tombol tampil hanya untuk akun Customer yang terdaftar dan login
-    function showAddressControls(address) {
-        var canEdit = !!(global.SweetiisAccount && global.SweetiisAccount.current());
-        if (!canEdit) closeAddressForm();
-        var editing = !form.hidden;
-        byId("addressEditBtn").hidden = !canEdit || !address || editing;
-        byId("addressAddBtn").hidden = !canEdit || !!address || editing;
-        byId("profileAddress").hidden = editing;
+    function showInfoControls() {
+        var canEdit = !!(global.SweetiisCustomer && global.SweetiisCustomer.isLoggedIn());
+        if (!canEdit) infoForm.hidden = true;
+        byId("infoEditBtn").hidden = !canEdit || !infoForm.hidden;
     }
 
-    function openAddressForm() {
-        var profile = global.SweetiisAccount.current();
+    function showInfoError(field, message) {
+        Object.keys(INFO_FIELDS).forEach(function (key) {
+            var bad = key === field && !!message;
+            byId(INFO_FIELDS[key]).setAttribute("aria-invalid", bad ? "true" : "false");
+            byId(INFO_FIELDS[key] + "Error").textContent = bad ? toEnglish(message) : "";
+        });
+        if (field && message) byId(INFO_FIELDS[field]).focus();
+    }
+
+    function openInfoForm() {
+        var profile = global.SweetiisCustomer.profile();
         if (!profile) { showSession(); return; }
-        form.hidden = false;
-        byId("addressInput").value = profile.alamat || "";
-        byId("addressError").textContent = "";
-        byId("addressInput").removeAttribute("aria-invalid");
-        showAddressControls(profile.alamat);
-        byId("addressInput").focus();
+        byId("infoName").value = profile.nama || "";
+        byId("infoPhone").value = profile.no_telepon || "";
+        byId("infoGender").value = profile.jenis_kelamin || "";
+        byId("infoEmail").value = profile.email || "";
+        showInfoError(null, "");
+        infoForm.hidden = false;
+        showInfoControls();
+        byId("infoName").focus();
     }
 
-    function closeAddressForm() {
-        form.hidden = true;
+    function closeInfoForm() {
+        infoForm.hidden = true;
+        showInfoControls();
     }
 
-    byId("addressEditBtn").addEventListener("click", openAddressForm);
-    byId("addressAddBtn").addEventListener("click", openAddressForm);
+    byId("infoEditBtn").addEventListener("click", openInfoForm);
+    byId("infoCancelBtn").addEventListener("click", closeInfoForm);
 
-    byId("addressCancelBtn").addEventListener("click", function () {
-        closeAddressForm();
-        showSession();
+    // Nomor HP: selain angka ditolak saat diketik / ditempel (sama dengan register.html)
+    byId("infoPhone").addEventListener("input", function () {
+        var digits = this.value.replace(/\D/g, "");
+        if (digits !== this.value) {
+            this.value = digits;
+            showInfoError("no_telepon", "Phone number may only contain digits.");
+        }
     });
 
-    form.addEventListener("submit", function (e) {
+    // Nama: peringatan langsung jika ada angka
+    byId("infoName").addEventListener("input", function () {
+        showInfoError("nama", /\d/.test(this.value) ? global.SweetiisAccount.validateName(this.value) : "");
+    });
+
+    var infoSaving = false;
+
+    infoForm.addEventListener("submit", function (e) {
         e.preventDefault();
-        var result = global.SweetiisAccount.updateAddress(byId("addressInput").value);
-        if (!result.ok) {
-            byId("addressError").textContent = result.error;
-            byId("addressInput").setAttribute("aria-invalid", "true");
-            byId("addressInput").focus();
-            return;
+        if (infoSaving) return;
+        var Account = global.SweetiisAccount;
+        var data = {
+            nama: byId("infoName").value.trim(),
+            no_telepon: byId("infoPhone").value.trim(),
+            jenis_kelamin: byId("infoGender").value
+        };
+        // Pemeriksaan awal; validasi utama tetap di server
+        var checks = [["nama", Account.validateName(data.nama)],
+                      ["no_telepon", Account.validatePhone(data.no_telepon)],
+                      ["jenis_kelamin", Account.GENDERS.indexOf(data.jenis_kelamin) === -1 ? "Please select a gender." : ""]];
+        for (var i = 0; i < checks.length; i++) {
+            if (checks[i][1]) { showInfoError(checks[i][0], checks[i][1]); return; }
         }
-        closeAddressForm();
-        setCustomer(result.profile);
-        if (global.SweetiisToast) global.SweetiisToast.show("Alamat tersimpan", "Alamat dipakai untuk checkout berikutnya.");
+        infoSaving = true;
+        byId("infoSaveBtn").disabled = true;
+        Account.updateProfile(data).then(function (result) {
+            infoSaving = false;
+            byId("infoSaveBtn").disabled = false;
+            if (!result.ok) {
+                if (result.field && INFO_FIELDS[result.field]) showInfoError(result.field, result.error);
+                else notify("Profile not saved", toEnglish(result.error) || GENERIC);
+                return;
+            }
+            closeInfoForm();
+            setCustomer(result.profile);
+            if (global.SweetiisToast) global.SweetiisToast.show("Profile saved", "Your personal information has been updated.");
+        });
     });
 
     // Toast (toast.js); alert hanya cadangan jika script tidak termuat
@@ -126,42 +205,46 @@
         }
     }
 
-    // Menu yang halaman/fungsinya belum ada di proyek
-    document.querySelectorAll("[data-unavailable]").forEach(function (button) {
-        button.addEventListener("click", function () {
-            notify(button.getAttribute("data-unavailable"), "Fitur ini belum tersedia.");
+    global.SweetiisProfile = { setCustomer: setCustomer };
+
+    // "Log Out": akhiri session di server, lalu ke signin.html (href tautan)
+    var logoutLink = document.querySelector(".profile-logout");
+    logoutLink.addEventListener("click", function (e) {
+        e.preventDefault();
+        global.SweetiisCustomer.logout().then(function (res) {
+            if (!res.ok) {
+                notify("Log out failed", toEnglish(res.message) || "Please try again.");
+                return;
+            }
+            if (global.SweetiisToast) {
+                global.SweetiisToast.queue("Logged out", "You have signed out of your customer account.");
+            }
+            location.href = logoutLink.getAttribute("href");
         });
     });
 
-    global.SweetiisProfile = { setCustomer: setCustomer };
-
-    // "Keluar": akhiri sesi Customer, lalu ke signin.html (href tautan)
-    document.querySelector(".profile-logout").addEventListener("click", function () {
-        global.SweetiisCustomer.logout();
-        if (global.SweetiisToast) {
-            global.SweetiisToast.queue("Logout berhasil", "Anda telah keluar dari akun Customer.");
-        }
-    });
-
-    // Akun yang sedang login; tanpa akun terdaftar hanya email sesi
+    // Akun yang sedang login menurut server
     var shownEmail = null;
 
-    function showSession() {
+    function render() {
         var email = global.SweetiisCustomer.currentEmail();
         // Akun berganti: tutup formulir agar isian akun lain tidak terbawa
-        if (email !== shownEmail) closeAddressForm();
+        if (email !== shownEmail) { infoForm.hidden = true; }
         shownEmail = email;
-        var profile = global.SweetiisAccount ? global.SweetiisAccount.current() : null;
-        setCustomer(profile || { email: email });
+        setCustomer(global.SweetiisCustomer.profile());
+    }
+
+    function showSession() {
+        return global.SweetiisCustomer.ready().then(render);
     }
 
     showSession();
 
-    // Dibuka lagi lewat tombol Back: sesuaikan dengan sesi terbaru
+    // Dibuka lagi lewat tombol Back: baca ulang status dari server
     global.addEventListener("pageshow", function (event) {
-        if (event.persisted) showSession();
+        if (event.persisted) global.SweetiisCustomer.ready(true).then(render);
     });
 
-    // Login, logout, atau perubahan profil di tab lain
-    global.addEventListener("storage", showSession);
+    // Login, logout, session berakhir, atau perubahan profil (juga dari tab lain)
+    global.addEventListener(global.SweetiisCustomer.EVENT, render);
 })(window);

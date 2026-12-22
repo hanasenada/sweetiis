@@ -328,7 +328,7 @@
                 <div class="faq-panel" id="faq-answer-4" role="region" aria-labelledby="faq-question-4">
                     <div class="faq-panel-inner">
                         <div class="faq-answer">
-                            Sweetiis menyediakan metode pembayaran melalui QRIS dan Transfer Bank. Pilih metode pembayaran saat checkout, baca instruksi pembayaran, lalu unggah foto atau screenshot bukti pembayaran (JPG, JPEG, PNG, atau WebP, maksimal 5 MB). Kode QRIS dan nomor rekening di website ini masih contoh untuk demonstrasi, jadi jangan mengirim uang sungguhan.
+                            Website Sweetiis menyiapkan dua metode pembayaran, yaitu QRIS dan Transfer Bank melalui Virtual Account Bank Mandiri. <strong>Saat ini keduanya masih menunggu konfirmasi keaktifan dan belum boleh digunakan untuk pembayaran sungguhan.</strong> Kode QRIS dan nomor Virtual Account yang tampil di website bukan bukti bahwa metode tersebut sudah aktif, jadi jangan mengirim uang melalui keduanya sebelum Sweetiis mengonfirmasi bahwa pembayaran sudah aktif. Untuk informasi pembayaran, hubungi Admin melalui WhatsApp <a href="https://wa.me/6282325337253" target="_blank" rel="noopener">+62 823-2533-7253</a>. Setelah metode dinyatakan aktif, Anda cukup memilih metode saat checkout, mengikuti instruksi pembayaran, lalu mengunggah foto atau screenshot bukti pembayaran (JPG, JPEG, PNG, atau WebP, maksimal 5 MB).
                         </div>
                     </div>
                 </div>
@@ -520,8 +520,8 @@ document.querySelectorAll(".faq-question").forEach(button=>{
 
 </script>
 
-<!-- Katalog & sinkronisasi harga (sumber harga tunggal) -->
-<script src="products-data.js"></script>
+<!-- Katalog dari backend (api-client.js = satu-satunya jalur ke API) -->
+<script src="api-client.js"></script>
 <script src="price-sync.js"></script>
 <script src="cart-badge.js"></script>
 </body>

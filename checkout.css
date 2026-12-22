@@ -1,0 +1,91 @@
+/* =========================================================
+   SWEETIIS - CHECKOUT (cart.html, Tahap 4)
+   Pelengkap style.css: pilihan wilayah, status pemeriksaan server,
+   dan pesan stok per item. Warna mengikuti palet yang sudah ada.
+========================================================= */
+
+.region-group{
+    margin-top:25px;
+}
+
+.region-group select{
+    height:55px;
+
+    border:1.5px solid #BDBDBD;
+    border-radius:10px;
+
+    padding:0 16px;
+
+    font-family:inherit;
+    font-size:16px;
+
+    background:#F4F4F4;
+    color:#000;
+}
+
+.region-group select:disabled{
+    color:#6E6E6E;
+    cursor:not-allowed;
+}
+
+.shipping-form select[aria-invalid="true"]{
+    border-color:#B3261E;
+}
+
+.region-note{
+    margin-top:10px;
+    padding:12px 14px;
+
+    border-radius:10px;
+
+    background:#F3E3E8;
+    color:#5A2D2D;
+
+    font-size:14px;
+    line-height:1.5;
+}
+
+.checkout-status{
+    margin:4px 0 18px;
+    padding:12px 14px;
+
+    border-radius:10px;
+
+    background:#F3E3E8;
+    color:#5A2D2D;
+
+    font-size:14px;
+    line-height:1.5;
+}
+
+.checkout-status.is-error{
+    background:#FCE8E6;
+    color:#B3261E;
+}
+
+.item-problem{
+    margin-top:6px;
+
+    color:#B3261E;
+
+    font-size:14px;
+    line-height:1.4;
+}
+
+.cart-empty{
+    padding:20px 0;
+
+    color:#6E6E6E;
+
+    font-size:16px;
+}
+
+.cart-empty a{
+    color:#8D2E43;
+    font-weight:600;
+}
+
+.payment-btn:disabled{
+    opacity:0.6;
+    cursor:not-allowed;
+}

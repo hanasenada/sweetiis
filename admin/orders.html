@@ -1,8 +1,10 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <!-- Hanya bisa dibuka setelah login Admin (lihat ../admin-auth.js) -->
-    <script src="../admin-auth.js?v=3" data-admin-guard></script>
+    <!-- Hanya dikirim server kepada session Admin (backend/routes/frontend.py);
+         admin-auth.js menangani session yang berakhir selama halaman terbuka -->
+    <script src="../api-client.js"></script>
+    <script src="../admin-auth.js?v=4" data-admin-guard></script>
     <script src="../toast.js?v=3" defer></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -39,7 +41,7 @@
                 <div class="ad-toolbar">
                     <label class="pr-search">
                         <svg class="db-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                        <input type="search" id="orderSearch" placeholder="Cari ID, nama, atau telepon..." aria-label="Cari pesanan" autocomplete="off">
+                        <input type="search" id="orderSearch" placeholder="Cari #SWT, nama, email, atau telepon..." aria-label="Cari pesanan" autocomplete="off">
                     </label>
                     <select class="ad-select" id="orderStatus" aria-label="Filter status pesanan">
                         <option value="all">Semua status pesanan</option>
@@ -54,6 +56,7 @@
                         <option value="Pending">Menunggu Verifikasi</option>
                         <option value="Verified">Terverifikasi</option>
                         <option value="Rejected">Ditolak</option>
+                        <option value="Tidak Ada">Belum ada bukti</option>
                     </select>
                     <select class="ad-select" id="receiptStatus" aria-label="Filter bukti penerimaan">
                         <option value="all">Semua bukti penerimaan</option>
@@ -67,6 +70,7 @@
                         <span class="ad-toolbar-label">s/d</span>
                         <input type="date" class="ad-input-date" id="orderTo" aria-label="Sampai tanggal">
                     </div>
+                    <button type="button" class="pr-btn-outline ad-btn-sm" id="orderReset">Reset</button>
                 </div>
                 <div class="ad-table-wrap">
                     <table class="ad-table">
@@ -93,9 +97,7 @@
         </main>
     </div>
 
-    <script src="../products-data.js"></script>
-    <script src="../sweetiis-store.js?v=3"></script>
-    <script src="admin-shell.js?v=2"></script>
-    <script src="orders.js?v=3"></script>
+    <script src="admin-shell.js?v=6"></script>
+    <script src="orders.js?v=6"></script>
 </body>
 </html>

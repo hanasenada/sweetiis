@@ -120,11 +120,11 @@
 
 </section>
 
-<!-- sha256 untuk hash password (admin-auth.js) & toast -->
-<script src="admin-auth.js?v=3"></script>
+<!-- Pendaftaran lewat backend (api-client.js) & toast -->
+<script src="api-client.js"></script>
 <script src="toast.js?v=3"></script>
-<script src="customer-session.js"></script>
-<script src="customer-account.js"></script>
+<script src="customer-session.js?v=4"></script>
+<script src="customer-account.js?v=4"></script>
 
 <script>
 
@@ -184,7 +184,23 @@ document.getElementById("fullname").addEventListener("input", function(){
     }
 });
 
+const REGISTER_BUTTON =
+    document.querySelector(".register-btn");
+
+let busy = false;
+
+function setBusy(value){
+
+    busy = value;
+
+    REGISTER_BUTTON.disabled = value;
+
+    REGISTER_BUTTON.setAttribute("aria-busy", value ? "true" : "false");
+}
+
 function register(){
+
+    if(busy){ return; }
 
     let empty =
         Object.keys(REGISTER_FIELDS).find(name =>
@@ -198,34 +214,43 @@ function register(){
         return;
     }
 
-    let result = SweetiisAccount.register({
+    setBusy(true);
+
+    // Pemeriksaan awal di browser, lalu validasi utama di server
+    SweetiisAccount.register({
         nama: fieldValue("nama"),
         email: fieldValue("email"),
         no_telepon: fieldValue("no_telepon"),
         jenis_kelamin: fieldValue("jenis_kelamin"),
         password: fieldValue("password"),
         confirm: fieldValue("confirm")
+    }).then(function(result){
+
+        if(!result.ok){
+
+            setBusy(false);
+
+            showRegisterError(
+                result.error,
+                REGISTER_FIELDS[result.field] ? result.field : null
+            );
+
+            return;
+        }
+
+        showRegisterError("", null);
+
+        if(window.SweetiisToast){
+
+            SweetiisToast.queue(
+                "Registration Successful!",
+                "Akun berhasil dibuat. Silakan login."
+            );
+        }
+
+        window.location.href =
+        SIGNIN_URL;
     });
-
-    if(!result.ok){
-
-        showRegisterError(result.error, result.field);
-
-        return;
-    }
-
-    showRegisterError("", null);
-
-    if(window.SweetiisToast){
-
-        SweetiisToast.queue(
-            "Registration Successful!",
-            "Akun berhasil dibuat. Silakan login."
-        );
-    }
-
-    window.location.href =
-    SIGNIN_URL;
 }
 
 </script>

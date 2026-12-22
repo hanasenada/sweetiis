@@ -1,41 +1,37 @@
 /* =========================================================
-   SWEETIIS - AKUN CUSTOMER (MODE DEMO, TANPA BACKEND)
+   SWEETIIS - AKUN CUSTOMER (TERHUBUNG KE BACKEND)
 
-   Data akun disimpan di localStorage "sweetiisCustomers" browser
-   ini, BUKAN di PostgreSQL. Nama field mengikuti tabel customer
-   (database/02_create_tables.sql): nama, email, no_telepon, alamat.
-   jenis_kelamin belum ada di tabel tersebut; backend perlu menambah
-   kolomnya sebelum data ini dapat dipindahkan.
+   Akun disimpan di PostgreSQL (tabel customer) lewat API backend:
+     POST  /api/auth/customer/register   daftar akun
+     GET   /api/customer/profil          profil yang sedang login
+     PATCH /api/customer/profil          ubah profil yang sedang login
 
-   - Password tidak disimpan sebagai teks: yang disimpan hanya hash
-     SHA-256 dengan salt acak (fungsi sha256 dari admin-auth.js).
-     Untuk produksi, hash dan pemeriksaan password wajib di server
-     (mis. bcrypt pada kolom password_hash).
-   - Email unik (tanpa membedakan huruf besar/kecil).
-   - Sesi login tetap di customer-session.js; file ini hanya data akun.
+   Validasi di sini hanya pemeriksaan awal (pesan cepat di browser);
+   validasi utama tetap di backend (backend/utils/validators.py, aturan
+   dan pesan yang sama). Data demo lama "sweetiisCustomers" di
+   localStorage tidak dibaca dan tidak dihapus.
 
    API:
      SweetiisAccount.validateName(nama)      -> "" atau pesan error
      SweetiisAccount.validatePhone(nomor)    -> "" atau pesan error
      SweetiisAccount.validateAddress(alamat) -> "" atau pesan error
-     SweetiisAccount.register(data)          -> { ok, error, field }
-     SweetiisAccount.verify(email, password) -> profil, atau null
-     SweetiisAccount.current()               -> profil Customer yang login, atau null
-     SweetiisAccount.updateAddress(alamat)   -> { ok, error, profile }
-   Profil tidak pernah memuat hash password.
+     SweetiisAccount.register(data)          -> Promise { ok, error, field, errors }
+     SweetiisAccount.current()               -> profil Customer yang login (dari server), atau null
+     SweetiisAccount.updateAddress(alamat)   -> Promise { ok, error, profile }
+     SweetiisAccount.updateProfile(data)     -> Promise { ok, error, field, errors, profile }
+   Profil tidak pernah memuat password atau hash password.
 
-   register() dan verify() memerlukan admin-auth.js (sha256).
-   Wajib dimuat SETELAH customer-session.js.
+   Wajib dimuat SETELAH api-client.js dan customer-session.js.
 ========================================================= */
 
 (function (global) {
     "use strict";
 
-    var STORAGE_KEY = "sweetiisCustomers";
     var GENDERS = ["Laki-laki", "Perempuan"];
     var MIN_PASSWORD_LENGTH = 8;
+    var MAX_PASSWORD_LENGTH = 128;
 
-    /* ---------------- Validasi ---------------- */
+    /* ---------------- Validasi awal (sama dengan backend) ---------------- */
 
     function clean(value) {
         return String(value == null ? "" : value).trim();
@@ -73,139 +69,96 @@
         return clean(email).toLowerCase();
     }
 
-    /* ---------------- Penyimpanan ---------------- */
+    /* ---------------- Hasil dari server ---------------- */
 
-    function readAll() {
-        try {
-            var list = JSON.parse(localStorage.getItem(STORAGE_KEY));
-            return Array.isArray(list) ? list : [];
-        } catch (e) { return []; }
-    }
+    function fail(error, field, errors) { return { ok: false, error: error, field: field || null, errors: errors || {} }; }
 
-    function writeAll(list) {
-        try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-            return true;
-        } catch (e) { return false; }
-    }
-
-    function find(list, email) {
-        email = normalizeEmail(email);
-        for (var i = 0; i < list.length; i++) {
-            if (list[i] && list[i].email === email) return list[i];
-        }
+    // Kolom pertama yang ditolak server (urutan formulir), untuk fokus
+    function firstField(errors, order) {
+        for (var i = 0; i < order.length; i++) if (errors && errors[order[i]]) return order[i];
         return null;
     }
 
-    // Data yang boleh dipakai halaman (tanpa hash password)
-    function profileOf(account) {
-        return account ? {
-            nama: account.nama,
-            email: account.email,
-            no_telepon: account.no_telepon,
-            jenis_kelamin: account.jenis_kelamin,
-            alamat: account.alamat || ""
-        } : null;
+    function serverFail(res, order) {
+        var field = firstField(res.errors, order);
+        return fail(field ? res.errors[field] : res.message, field, res.errors);
     }
 
-    function hashPassword(salt, password) {
-        return global.SweetiisAdminAuth.sha256(salt + ":" + password);
-    }
+    /* ---------------- Registrasi ---------------- */
 
-    function randomSalt() {
-        var bytes = new Uint8Array(16);
-        global.crypto.getRandomValues(bytes);
-        return Array.prototype.map.call(bytes, function (b) { return (b < 16 ? "0" : "") + b.toString(16); }).join("");
-    }
-
-    /* ---------------- Registrasi & login ---------------- */
-
-    function fail(error, field) { return { ok: false, error: error, field: field }; }
+    var REGISTER_ORDER = ["nama", "email", "no_telepon", "jenis_kelamin", "password", "confirm"];
 
     function register(data) {
         var error;
-        if ((error = validateName(data.nama))) return fail(error, "nama");
+        if ((error = validateName(data.nama))) return Promise.resolve(fail(error, "nama"));
 
         var email = normalizeEmail(data.email);
-        if (!email) return fail("Email wajib diisi.", "email");
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 150) return fail("Format email tidak valid.", "email");
-        if (global.SweetiisAdminAuth && global.SweetiisAdminAuth.isAdminEmail(email)) {
-            return fail("Email ini tidak dapat dipakai untuk akun Customer.", "email");
+        if (!email) return Promise.resolve(fail("Email wajib diisi.", "email"));
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 150) {
+            return Promise.resolve(fail("Format email tidak valid.", "email"));
         }
-
-        if ((error = validatePhone(data.no_telepon))) return fail(error, "no_telepon");
-        if (GENDERS.indexOf(data.jenis_kelamin) === -1) return fail("Pilih jenis kelamin.", "jenis_kelamin");
+        if ((error = validatePhone(data.no_telepon))) return Promise.resolve(fail(error, "no_telepon"));
+        if (GENDERS.indexOf(data.jenis_kelamin) === -1) return Promise.resolve(fail("Pilih jenis kelamin.", "jenis_kelamin"));
 
         var password = String(data.password || "");
-        if (!password) return fail("Password wajib diisi.", "password");
-        if (password.length < MIN_PASSWORD_LENGTH) return fail("Password minimal " + MIN_PASSWORD_LENGTH + " karakter.", "password");
-        if (password !== String(data.confirm || "")) return fail("Konfirmasi password tidak sama.", "confirm");
-
-        if (!global.SweetiisAdminAuth || !global.crypto || !global.crypto.getRandomValues) {
-            return fail("Pendaftaran tidak dapat diproses di browser ini. Muat ulang halaman.");
+        if (!password) return Promise.resolve(fail("Password wajib diisi.", "password"));
+        if (password.length < MIN_PASSWORD_LENGTH) {
+            return Promise.resolve(fail("Password minimal " + MIN_PASSWORD_LENGTH + " karakter.", "password"));
         }
+        if (password.length > MAX_PASSWORD_LENGTH) {
+            return Promise.resolve(fail("Password maksimal " + MAX_PASSWORD_LENGTH + " karakter.", "password"));
+        }
+        if (password !== String(data.confirm || "")) return Promise.resolve(fail("Konfirmasi password tidak sama.", "confirm"));
 
-        var list = readAll();
-        if (find(list, email)) return fail("Email sudah terdaftar. Silakan login.", "email");
-
-        var salt = randomSalt();
-        var now = new Date().toISOString();
-        list.push({
-            email: email,
+        return global.SweetiisApi.post("/api/auth/customer/register", {
             nama: clean(data.nama),
+            email: email,
             no_telepon: clean(data.no_telepon),
             jenis_kelamin: data.jenis_kelamin,
-            alamat: "",
-            password: { salt: salt, hash: hashPassword(salt, password) },
-            createdAt: now,
-            updatedAt: now
+            password: password,
+            confirm: String(data.confirm || "")
+        }).then(function (res) {
+            if (!res.ok) return serverFail(res, REGISTER_ORDER);
+            return { ok: true, profile: res.data, message: res.message };
         });
-        if (!writeAll(list)) return fail("Akun gagal disimpan. Pastikan penyimpanan browser aktif.");
-        return { ok: true, profile: profileOf(find(list, email)) };
-    }
-
-    // Profil jika email dan password cocok, selain itu null
-    function verify(email, password) {
-        var account = find(readAll(), email);
-        if (!account || !account.password || !global.SweetiisAdminAuth) return null;
-        return hashPassword(account.password.salt, String(password || "")) === account.password.hash
-            ? profileOf(account) : null;
     }
 
     /* ---------------- Profil Customer yang login ---------------- */
 
     function current() {
         var Customer = global.SweetiisCustomer;
-        var email = Customer ? Customer.currentEmail() : "";
-        return email ? profileOf(find(readAll(), email)) : null;
+        return Customer ? Customer.profile() : null;
     }
 
-    // Hanya alamat akun yang sedang login. Pesanan lama tidak berubah
-    // karena alamatnya disalin ke pesanan saat checkout.
+    var PROFILE_ORDER = ["nama", "no_telepon", "jenis_kelamin", "alamat"];
+
+    // Hanya profil akun yang sedang login (pemilik ditentukan session di
+    // server). Pesanan lama tidak berubah karena datanya disalin ke pesanan.
+    function updateProfile(data) {
+        return global.SweetiisApi.patch("/api/customer/profil", data).then(function (res) {
+            if (res.status === 401) return fail("Sesi login berakhir. Silakan login kembali sebagai Customer.");
+            if (res.status === 403 && !res.errors.csrf) return fail("Silakan login dengan akun Customer terlebih dahulu.");
+            if (!res.ok) return serverFail(res, PROFILE_ORDER);
+            if (global.SweetiisCustomer) global.SweetiisCustomer.setProfile(res.data);
+            return { ok: true, profile: res.data, message: res.message };
+        });
+    }
+
     function updateAddress(address) {
         var error = validateAddress(address);
-        if (error) return { ok: false, error: error };
-        var Customer = global.SweetiisCustomer;
-        var email = Customer ? Customer.currentEmail() : "";
-        var list = readAll();
-        var account = email ? find(list, email) : null;
-        if (!account) return { ok: false, error: "Silakan login dengan akun Customer terlebih dahulu." };
-        account.alamat = clean(address);
-        account.updatedAt = new Date().toISOString();
-        if (!writeAll(list)) return { ok: false, error: "Alamat gagal disimpan. Pastikan penyimpanan browser aktif." };
-        return { ok: true, profile: profileOf(account) };
+        if (error) return Promise.resolve(fail(error, "alamat"));
+        return updateProfile({ alamat: clean(address) });
     }
 
     global.SweetiisAccount = {
-        STORAGE_KEY: STORAGE_KEY,
         GENDERS: GENDERS,
         MIN_PASSWORD_LENGTH: MIN_PASSWORD_LENGTH,
         validateName: validateName,
         validatePhone: validatePhone,
         validateAddress: validateAddress,
         register: register,
-        verify: verify,
         current: current,
-        updateAddress: updateAddress
+        updateAddress: updateAddress,
+        updateProfile: updateProfile
     };
 })(window);

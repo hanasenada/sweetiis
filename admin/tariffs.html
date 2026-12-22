@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <!-- Hanya dikirim server kepada session Admin (backend/routes/frontend.py);
+         admin-auth.js menangani session yang berakhir selama halaman terbuka -->
+    <script src="../api-client.js"></script>
+    <script src="../admin-auth.js?v=4" data-admin-guard></script>
+    <script src="../toast.js?v=3" defer></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tarif Pengiriman - Sweetiis Admin</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="dashboard.css">
+    <link rel="stylesheet" href="products.css">
+    <link rel="stylesheet" href="admin.css?v=6">
+</head>
+<body class="db-body" data-admin-page="tariffs" data-admin-title="Tarif Pengiriman">
+
+    <aside class="db-sidebar" id="dbSidebar"></aside>
+    <div class="db-overlay" id="dbOverlay"></div>
+
+    <div class="db-main">
+        <header class="db-topbar" id="dbTopbar"></header>
+
+        <main class="db-content ad-content">
+
+            <section class="ad-page-head">
+                <div class="db-heading">
+                    <h1>Tarif Pengiriman</h1>
+                    <p>Atur ongkos kirim per wilayah yang dapat dipilih Customer saat checkout.</p>
+                </div>
+                <div class="ad-page-actions">
+                    <button type="button" class="pr-btn-primary" id="addTariffBtn">+ Tambah Tarif</button>
+                </div>
+            </section>
+
+            <div class="ad-note">
+                <span>Semua wilayah di daftar ini dapat dipilih Customer saat checkout.
+                Biaya disalin ke pesanan saat checkout, jadi perubahan tarif <strong>tidak mengubah ongkir pesanan lama</strong>.
+                Tarif yang sudah dipakai pesanan tidak dapat dihapus atau diganti nama wilayahnya; ongkos kirimnya tetap dapat diubah.</span>
+            </div>
+            <div class="ad-note is-warn" id="noTariffNote" hidden>
+                <span><strong>Belum ada tarif pengiriman.</strong> Customer belum dapat menyelesaikan checkout sampai minimal satu tarif
+                dengan biaya asli diisi.</span>
+            </div>
+
+            <section class="ad-stats" id="tariffStats" aria-live="polite"></section>
+
+            <section class="ad-card">
+                <div class="ad-toolbar">
+                    <label class="pr-search">
+                        <svg class="db-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        <input type="search" id="tariffSearch" placeholder="Cari wilayah..." aria-label="Cari wilayah" autocomplete="off">
+                    </label>
+                    <select class="ad-select" id="tariffSort" aria-label="Urutan">
+                        <option value="biaya" selected>Biaya termurah</option>
+                        <option value="nama">Nama wilayah (A-Z)</option>
+                        <option value="biaya_desc">Biaya termahal</option>
+                        <option value="terbaru">Terbaru ditambahkan</option>
+                    </select>
+                </div>
+                <div class="ad-table-wrap">
+                    <table class="ad-table">
+                        <thead>
+                            <tr>
+                                <th>Wilayah</th>
+                                <th class="is-num">Ongkos Kirim</th>
+                                <th class="is-num">Dipakai</th>
+                                <th>Diperbarui</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tariffTableBody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ================= MODAL: TAMBAH / EDIT TARIF ================= -->
+    <div class="pr-modal" id="tariffModal" hidden>
+        <div class="pr-modal-backdrop" data-close></div>
+        <div class="pr-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="tariffTitle">
+            <div class="pr-modal-header">
+                <h2 id="tariffTitle">Tambah Tarif</h2>
+                <button type="button" class="pr-modal-close" data-close aria-label="Tutup">
+                    <svg class="db-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+            <form id="tariffForm" novalidate>
+                <div class="pr-modal-body">
+                    <div class="pr-field">
+                        <label class="pr-label" for="tariffName">Nama wilayah</label>
+                        <input type="text" id="tariffName" maxlength="150" placeholder="Nama kecamatan / kelurahan / area" autocomplete="off">
+                        <small class="ad-help" id="tariffNameHelp"></small>
+                        <small class="pr-error" id="tariffNameError"></small>
+                    </div>
+                    <div class="pr-field">
+                        <label class="pr-label" for="tariffFee">Ongkos kirim (Rp)</label>
+                        <input type="number" id="tariffFee" min="1" step="1" inputmode="numeric" placeholder="Isi biaya asli dari toko">
+                        <small class="ad-help" id="tariffFeeHelp">Isi dalam rupiah bulat, lebih dari Rp0.</small>
+                        <small class="pr-error" id="tariffFeeError"></small>
+                    </div>
+                    <small class="pr-error" id="tariffError" role="alert"></small>
+                </div>
+                <div class="pr-modal-footer">
+                    <button type="button" class="pr-btn-outline" data-close>Batal</button>
+                    <button type="submit" class="pr-btn-primary" id="tariffSubmit">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="admin-shell.js?v=6"></script>
+    <script src="tariffs.js?v=7"></script>
+</body>
+</html>

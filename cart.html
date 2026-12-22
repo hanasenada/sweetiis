@@ -17,18 +17,20 @@
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
     <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=swap" rel="stylesheet">
-<!-- Katalog & sinkronisasi harga (sumber harga tunggal) -->
-<script src="products-data.js"></script>
-<script src="price-sync.js"></script>
-<!-- Stok & penyimpanan pesanan (data untuk Admin) -->
-<script src="sweetiis-store.js?v=3"></script>
-<script src="customer-session.js"></script>
-<script src="customer-account.js"></script>
+<link rel="stylesheet" href="checkout.css">
+<link rel="stylesheet" href="payment-info.css?v=2">
+<!-- Katalog, pratinjau, pesanan, dan pembayaran dari backend (api-client.js dulu) -->
+<script src="api-client.js"></script>
+<script src="price-sync.js?v=4"></script>
+<script src="customer-session.js?v=4"></script>
+<script src="customer-account.js?v=4"></script>
 <!-- Bukti pembayaran: foto di IndexedDB terpisah dari bukti penerimaan -->
 <script src="receipt-store.js?v=3"></script>
 <script src="payment-proof-store.js"></script>
 <script src="photo-picker.js"></script>
-<script src="checkout-order.js?v=7"></script>
+<script src="checkout-order.js?v=8"></script>
+<script src="toast.js?v=3" defer></script>
+<script src="payment-info.js?v=2" defer></script>
 </head>
 <body>
 
@@ -128,6 +130,19 @@
 
             </div>
 
+            <!-- Ongkos kirim ditentukan server dari tarif aktif (GET /api/tarif-pengiriman) -->
+            <div class="input-group address-group region-group">
+
+                <label for="shippingRegion">Wilayah Pengiriman</label>
+
+                <select id="shippingRegion" aria-describedby="shippingRegionError shippingRegionNote" disabled>
+                    <option value="">Memuat wilayah...</option>
+                </select>
+                <small class="field-error" id="shippingRegionError" role="alert"></small>
+                <p class="region-note" id="shippingRegionNote" role="status" hidden></p>
+
+            </div>
+
         </div>
 
         <!-- ORDER ITEMS -->
@@ -153,19 +168,30 @@
 
     <div class="summary-row">
         <span>Subtotal</span>
-        <span id="subtotalPrice">Rp 300.000</span>
+        <span id="subtotalPrice">-</span>
+    </div>
+
+    <div class="summary-row">
+        <span>Ongkos Kirim</span>
+        <span id="shippingCost">-</span>
     </div>
 
     <div class="summary-row total-price">
         <span>Total Price</span>
-        <span id="totalPrice">Rp 310.000</span>
+        <span id="totalPrice">-</span>
     </div>
+
+    <!-- Hasil pemeriksaan server: stok, produk Draft, tarif, perubahan total -->
+    <p class="checkout-status" id="checkoutStatus" role="status" aria-live="polite" hidden></p>
 
     <div class="summary-line"></div>
 
     <h3 class="payment-title">
         Payment Method
     </h3>
+
+    <!-- Status keaktifan QRIS/VA (payment-info.js, CONFIG.aktif) -->
+    <div data-pay-notice></div>
 
     <div class="payment-option">
 
@@ -191,64 +217,11 @@
         PAYMENT
     </button>
 
-    <div id="qris-box">
+    <!-- Info pembayaran diisi payment-info.js; nominal = total pesanan dari
+         server (openPaymentPanel). Tampil setelah PAYMENT ditekan. -->
+    <div id="qris-box" data-pay-qris></div>
 
-        <img src="images/qris-payment.png"
-             class="qris-img"
-             alt="Kode QRIS contoh Sweetiis">
-
-        <div class="demo-note">
-            <strong>Mode demo</strong>
-            <p>Kode QRIS ini hanya contoh untuk demonstrasi, bukan QRIS resmi Sweetiis. Jangan memindai atau membayar dengan kode ini.</p>
-        </div>
-
-    </div>
-
-
-<div id="bank-box">
-
-    <div class="bank-card">
-
-        <div class="bank-header">
-
-            <img src="images/bank.png" alt="Bank">
-
-            <div>
-
-                <h4>Bank Mandiri</h4>
-
-                <p>Virtual Account</p>
-
-            </div>
-
-        </div>
-
-        <div class="va-section">
-
-            <label>Nomor Virtual Account</label>
-
-            <div class="copy-box">
-
-                <span id="vaNumber">
-                    8801081234567890
-                </span>
-
-                <button onclick="copyVA()">
-                    Salin
-                </button>
-
-            </div>
-
-        </div>
-
-        <div class="demo-note">
-            <strong>Mode demo</strong>
-            <p>Nomor Virtual Account ini hanya contoh untuk demonstrasi, bukan rekening resmi Sweetiis. Jangan mengirim uang ke nomor ini.</p>
-        </div>
-
-        </div>
-
-    </div>
+    <div id="bank-box" data-pay-va></div>
 
     <!-- Bukti pembayaran: tampil setelah metode dipilih (showQRIS) -->
     <form class="co-scope pay-upload" id="paymentUpload" novalidate hidden>
@@ -259,6 +232,8 @@
             Setelah membayar, unggah foto atau screenshot bukti pembayaran.
             Admin akan memeriksanya sebelum pesanan diproses.
         </p>
+
+        <p class="pay-upload-text">Total yang dibayar: <strong id="payAmount">-</strong></p>
 
         <div class="co-drop" id="photoDrop">
             <div id="photoEmpty">
@@ -498,6 +473,7 @@ function customerReady(){
             fullName: document.getElementById("fullName").value,
             phoneNumber: document.getElementById("phoneNumber").value,
             address: document.getElementById("address").value,
+            region: document.getElementById("shippingRegion").value,
             method: document.getElementById("qris").checked ? "qris" :
                     document.getElementById("bank").checked ? "bank" : ""
         }));
@@ -518,7 +494,7 @@ function customerReady(){
 }
 
 // Kembalikan isian pengiriman setelah login (berlaku 30 menit)
-(function restoreDraft(){
+function restoreDraft(){
 
     if(!SweetiisCustomer.isLoggedIn()){ return; }
 
@@ -543,12 +519,21 @@ function customerReady(){
             document.getElementById(draft.method).checked = true;
         }
 
+        // Daftar wilayah dimuat terpisah: dipilih setelah tersedia
+        if(draft.region){
+            pendingRegion = String(draft.region);
+            if(tariffList && tariffList.some(t => String(t.tarif_pengiriman_id) === pendingRegion)){
+                regionSelect.value = pendingRegion;
+                pendingRegion = "";
+            }
+        }
+
     }catch(e){ /* abaikan */ }
 
-})();
+}
 
 // Shipping Information otomatis dari profil Customer yang login
-// (customer-account.js, data yang sama dengan profile.html).
+// (profil dari server, data yang sama dengan profile.html).
 // Kolom yang sudah terisi (mis. dipulihkan setelah login) tidak ditimpa
 // dan tetap dapat diedit untuk penerima lain. Pesanan menyimpan salinan
 // nama, No. HP, dan alamat, jadi pesanan lama tidak ikut berubah.
@@ -603,252 +588,709 @@ function fillFromProfile(){
     note.hidden = false;
 }
 
-fillFromProfile();
+// Status login dibaca dari server dulu (customer-session.js)
+SweetiisCustomer.ready().then(function(){
 
-// Akun berganti / logout di tab lain, atau halaman dibuka lagi lewat Back
-window.addEventListener("storage", function(e){
+    restoreDraft();
 
-    if(e.key === null || e.key === "sweetiisCustomerSession"){ fillFromProfile(); }
+    fillFromProfile();
 });
+
+// Akun berganti / logout (juga di tab lain), atau halaman dibuka lagi lewat Back
+window.addEventListener(SweetiisCustomer.EVENT, fillFromProfile);
 
 window.addEventListener("pageshow", function(e){
 
-    if(e.persisted){ fillFromProfile(); }
+    if(e.persisted){ SweetiisCustomer.ready(true).then(fillFromProfile); }
 });
 
-function showQRIS(){
+/* =========================================================
+   KERANJANG & CHECKOUT (Tahap 4)
 
-    if(!customerReady() || !shippingComplete()){ return; }
+   - localStorage "cart" hanya sumber identitas produk (produkId) dan
+     jumlah. Harga, stok, subtotal, ongkir, dan total dihitung server
+     (POST /api/pesanan/pratinjau) dan diperiksa lagi saat pesanan dibuat.
+   - Semua data dinamis (nama produk, path gambar, pesan server) dipasang
+     lewat textContent / properti DOM, tidak lewat innerHTML.
+   - Pesanan dibuat saat bukti dikirim (alur yang sudah disetujui), dengan
+     satu Idempotency-Key per isi checkout (checkout-order.js).
+========================================================= */
 
-    let qris =
-        document.getElementById("qris");
+// Gambar netral (bukan logo) untuk produk tanpa foto atau foto gagal dimuat
+const CART_PLACEHOLDER = "images/produk-placeholder.svg";
 
-    let bank =
-        document.getElementById("bank");
+function rupiah(value){ return SweetiisCheckout.rupiah(value); }
 
-    let qrisBox =
-        document.getElementById("qris-box");
+function readCartList(){
 
-    let bankBox =
-        document.getElementById("bank-box");
+    try{
+        let list = JSON.parse(localStorage.getItem("cart"));
+        return Array.isArray(list) ? list.filter(item => item && typeof item === "object") : [];
+    }catch(e){ return []; }
+}
 
-    let paymentBtn =
-        document.getElementById("paymentBtn");
+function writeCartList(list){
 
-    if(!qris.checked && !bank.checked){
+    localStorage.setItem("cart", JSON.stringify(list));
+}
 
-        alert(
-            "Silakan pilih metode pembayaran!"
-        );
+function qtyOf(item){
 
-        return;
+    return Math.max(1, Math.floor(Number(item.qty) || 1));
+}
+
+// Hanya path gambar publik (images/ atau uploads/produk/); selain itu placeholder
+function cartImage(path){
+
+    let safe = window.SweetiisShop && SweetiisShop.safeImage
+        ? SweetiisShop.safeImage(path) : "";
+
+    return safe || CART_PLACEHOLDER;
+}
+
+/* ---------- Status & pesan ---------- */
+
+function setStatus(message, type){
+
+    let box = document.getElementById("checkoutStatus");
+
+    box.textContent = message || "";
+    box.hidden = !message;
+    box.classList.toggle("is-error", type === "error");
+}
+
+/* ---------- Pilihan wilayah (GET /api/tarif-pengiriman) ---------- */
+
+const regionSelect = document.getElementById("shippingRegion");
+
+let tariffList = null;      // null = belum/gagal dimuat, [] = tidak ada tarif aktif
+let pendingRegion = "";     // dari draf sebelum login
+
+function regionNote(message){
+
+    let note = document.getElementById("shippingRegionNote");
+
+    note.textContent = message || "";
+    note.hidden = !message;
+}
+
+function addOption(value, label){
+
+    let option = document.createElement("option");
+
+    option.value = value;
+    option.textContent = label;
+    regionSelect.appendChild(option);
+}
+
+function loadTariffs(){
+
+    let previous = regionSelect.value;
+
+    regionSelect.disabled = true;
+    regionSelect.replaceChildren();
+    addOption("", "Memuat wilayah...");
+
+    return SweetiisCheckout.tariffs().then(function(res){
+
+        // Draf (dipulihkan setelah login) bisa datang saat daftar sedang dimuat
+        let keep = pendingRegion || previous;
+
+        regionSelect.replaceChildren();
+
+        if(!res.ok){
+
+            tariffList = null;
+            addOption("", "Wilayah belum dapat dimuat");
+            regionNote(SweetiisCheckout.message(res, "Daftar wilayah pengiriman gagal dimuat.") +
+                       " Muat ulang halaman untuk mencoba lagi.");
+            updatePaymentButton();
+            return;
+        }
+
+        // Tarif Rp0 tidak dapat dipakai checkout (ditolak server juga)
+        tariffList = res.items.filter(t => Number(t.biaya_pengiriman) > 0);
+
+        if(!tariffList.length){
+
+            addOption("", "Tarif belum tersedia");
+            regionNote("Tarif pengiriman belum tersedia, sehingga checkout belum dapat dilakukan. " +
+                       "Silakan coba lagi nanti atau hubungi Sweetiis.");
+            updatePaymentButton();
+            return;
+        }
+
+        addOption("", "Pilih wilayah pengiriman");
+
+        tariffList.forEach(t => addOption(
+            String(t.tarif_pengiriman_id),
+            t.nama_wilayah + " - " + rupiah(t.biaya_pengiriman)
+        ));
+
+        regionSelect.disabled = false;
+        regionNote("");
+
+        if(keep && tariffList.some(t => String(t.tarif_pengiriman_id) === String(keep))){
+            regionSelect.value = String(keep);
+        }
+
+        pendingRegion = "";
+        updatePaymentButton();
+    });
+}
+
+function regionValid(){
+
+    let message = "";
+
+    if(!tariffList || !tariffList.length){
+
+        message = tariffList ? "Tarif pengiriman belum tersedia." : "Daftar wilayah belum dimuat.";
+
+    }else if(!regionSelect.value){
+
+        message = "Pilih wilayah pengiriman.";
     }
 
-    qrisBox.style.display = "none";
-    bankBox.style.display = "none";
+    showFieldError("shippingRegion", message);
 
-    if(qris.checked){
+    if(message){ regionSelect.focus(); }
 
-    qrisBox.style.display = "block";
-    paymentBtn.style.display = "none";
+    return !message;
 }
 
-if(bank.checked){
+regionSelect.addEventListener("change", function(){
 
-    bankBox.style.display = "block";
-    paymentBtn.style.display = "none";
-}
-
-    // Area upload bukti pembayaran (sama untuk kedua metode)
-    document.getElementById("paymentUpload").hidden = false;
-}
-
-function copyVA(){
-
-    let va =
-        document.getElementById("vaNumber").innerText;
-
-    navigator.clipboard.writeText(va);
-
-    alert("Nomor Virtual Account berhasil disalin!");
-}
-
-let cart =
-JSON.parse(localStorage.getItem("cart"))
-|| [];
-
-let cartContainer =
-document.getElementById("cartItems");
-
-let subtotal = 0;
-
-cart.forEach((item,index)=>{
-
-    subtotal += item.price * item.qty;
-
-    cartContainer.innerHTML += `
-
-    <div class="order-item">
-
-        <img src="${item.image}" alt="${item.name}">
-
-        <div class="item-info">
-
-            <h4>${item.name}</h4>
-
-            <div class="qty-box">
-
-                <button onclick="decreaseQty(${index})">
-                    -
-                </button>
-
-                <span>
-                    ${item.qty}
-                </span>
-
-                <button onclick="increaseQty(${index})">
-                    +
-                </button>
-
-            </div>
-
-            <i class="fa-regular fa-trash-can trash-icon"
-               onclick="deleteItem(${index})"></i>
-
-        </div>
-
-        <div class="item-price">
-
-            Rp${(item.price * item.qty)
-            .toLocaleString("id-ID")}
-
-        </div>
-
-    </div>
-
-    `;
-
+    showFieldError("shippingRegion", "");
+    cartChanged();
 });
 
-document.getElementById("subtotalPrice")
-.innerText =
-"Rp " +
-subtotal.toLocaleString("id-ID");
+function updatePaymentButton(){
 
-document.getElementById("totalPrice")
-.innerText =
-"Rp " +
-subtotal.toLocaleString("id-ID");
+    // Tanpa tarif aktif checkout dicegah (server juga menolak)
+    document.getElementById("paymentBtn").disabled =
+        Array.isArray(tariffList) && tariffList.length === 0;
+}
 
-// Elemen paymentAmount bersifat opsional (tidak ada di layout saat ini).
-// Dicek dulu agar tidak memunculkan error "Cannot set properties of null".
-let paymentAmountEl =
-document.getElementById("paymentAmount");
+/* ---------- Pratinjau server (POST /api/pesanan/pratinjau) ---------- */
 
-if(paymentAmountEl){
+let currentPreview = null;  // data pratinjau terakhir yang cocok dengan previewKey
+let previewKey = "";
+let previewSeq = 0;
+let previewTimer = null;
 
-    paymentAmountEl.innerText =
-    "Rp " +
-    subtotal.toLocaleString("id-ID");
+function cartRequest(){
+
+    let cart = SweetiisCheckout.cartItems();
+
+    return { items: cart.items, unknown: cart.unknown, tarif: regionSelect.value || "" };
+}
+
+function requestKey(req){
+
+    return JSON.stringify([req.items, req.tarif]);
+}
+
+function previewFresh(){
+
+    return !!currentPreview && previewKey === requestKey(cartRequest());
+}
+
+// Pesan masalah dari server (stok, Draft, tarif)
+function previewMessage(data){
+
+    let parts = (data.masalah || []).map(m => m.pesan);
+
+    if(data.masalah_tarif){ parts.push(data.masalah_tarif); }
+
+    return parts.join(" ");
+}
+
+function refreshPreview(){
+
+    clearTimeout(previewTimer);
+
+    let req = cartRequest();
+    let seq = ++previewSeq;
+
+    if(!req.items.length){
+
+        currentPreview = null;
+        renderCart();
+        setStatus(readCartList().length || req.unknown
+            ? "Produk di keranjang belum dikenali katalog. Muat ulang halaman."
+            : "", "error");
+        return Promise.resolve(null);
+    }
+
+    if(!SweetiisCustomer.isLoggedIn()){
+
+        currentPreview = null;
+        renderCart();
+        setStatus("Login sebagai Customer untuk melihat ongkos kirim dan total dari server.", "info");
+        return Promise.resolve(null);
+    }
+
+    setStatus("Menghitung harga, stok, dan ongkos kirim...", "info");
+
+    return SweetiisCheckout.preview(req.items, req.tarif).then(function(res){
+
+        if(seq !== previewSeq){ return null; } // hasil lama, sudah ada permintaan baru
+
+        if(res.ok){
+
+            currentPreview = res.data;
+            previewKey = requestKey(req);
+            renderCart();
+
+            let problem = previewMessage(res.data);
+
+            setStatus(
+                req.unknown
+                    ? "Sebagian produk belum dikenali katalog dan tidak dihitung. Muat ulang halaman."
+                    : problem,
+                res.data.masalah.length || req.unknown ? "error" : "info"
+            );
+            return res;
+        }
+
+        currentPreview = null;
+        renderCart();
+        handleServerError(res, false);
+        return res;
+    });
+}
+
+// Perubahan keranjang / wilayah: tutup panel bayar, hitung ulang sebentar lagi
+function cartChanged(){
+
+    closePaymentPanel();
+    renderCart();
+
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(refreshPreview, 250);
+}
+
+/* ---------- Render keranjang (aman dari XSS) ---------- */
+
+function buildCartItem(item, index, line, problem){
+
+    let name = String(line ? line.nama_produk : (item.name || "Produk"));
+
+    let row = document.createElement("div");
+    row.className = "order-item";
+
+    let img = document.createElement("img");
+
+    // Foto gagal dimuat -> placeholder netral (satu kali, tidak berulang)
+    img.onerror = function(){
+        img.onerror = null;
+        if(img.getAttribute("src") !== CART_PLACEHOLDER){ img.src = CART_PLACEHOLDER; }
+    };
+
+    img.src = cartImage(item.image);
+    img.alt = name;
+
+    let info = document.createElement("div");
+    info.className = "item-info";
+
+    let title = document.createElement("h4");
+    title.textContent = name;
+
+    let qtyBox = document.createElement("div");
+    qtyBox.className = "qty-box";
+
+    let minus = document.createElement("button");
+    minus.type = "button";
+    minus.textContent = "-";
+    minus.setAttribute("aria-label", "Kurangi jumlah " + name);
+    minus.addEventListener("click", () => window.decreaseQty(index));
+
+    let qty = document.createElement("span");
+    qty.textContent = String(qtyOf(item));
+
+    let plus = document.createElement("button");
+    plus.type = "button";
+    plus.textContent = "+";
+    plus.setAttribute("aria-label", "Tambah jumlah " + name);
+    plus.addEventListener("click", () => window.increaseQty(index));
+
+    qtyBox.append(minus, qty, plus);
+
+    let trash = document.createElement("i");
+    trash.className = "fa-regular fa-trash-can trash-icon";
+    trash.title = "Hapus dari keranjang";
+    trash.tabIndex = 0;
+    trash.setAttribute("role", "button");
+    trash.setAttribute("aria-label", "Hapus " + name + " dari keranjang");
+    trash.addEventListener("click", () => window.deleteItem(index));
+    trash.addEventListener("keydown", function(e){
+        if(e.key === "Enter" || e.key === " "){ e.preventDefault(); window.deleteItem(index); }
+    });
+
+    info.append(title, qtyBox, trash);
+
+    if(problem){
+
+        let warn = document.createElement("p");
+        warn.className = "item-problem";
+        warn.textContent = problem;
+        info.appendChild(warn);
+    }
+
+    let price = document.createElement("div");
+    price.className = "item-price";
+
+    // Subtotal dari server bila pratinjau cocok; selain itu perkiraan dari katalog
+    let amount = line ? Number(line.subtotal) : (Number(item.price) || 0) * qtyOf(item);
+    price.textContent = "Rp" + amount.toLocaleString("id-ID");
+
+    row.append(img, info, price);
+
+    return row;
+}
+
+function renderCart(){
+
+    let container = document.getElementById("cartItems");
+    let list = readCartList();
+    let fresh = previewFresh();
+    let lines = {}, problems = {};
+
+    if(fresh){
+        currentPreview.items.forEach(l => { lines[l.produk_id] = l; });
+        currentPreview.masalah.forEach(m => { problems[m.produk_id] = m.pesan; });
+    }
+
+    container.replaceChildren();
+
+    if(!list.length){
+
+        let empty = document.createElement("p");
+        empty.className = "cart-empty";
+        empty.append("Keranjang Anda masih kosong. ");
+
+        let link = document.createElement("a");
+        link.href = "products.html";
+        link.textContent = "Lihat produk";
+
+        empty.appendChild(link);
+        container.appendChild(empty);
+    }
+
+    list.forEach((item, index) => {
+
+        let id = Number(item.produkId);
+        let line = lines[id] && lines[id].jumlah === qtyOf(item) ? lines[id] : null;
+
+        container.appendChild(buildCartItem(item, index, line, problems[id]));
+    });
+
+    if(window.SweetiisShop && SweetiisShop.renderUnavailable){ SweetiisShop.renderUnavailable(); }
+
+    renderSummary(fresh);
+}
+
+function renderSummary(fresh){
+
+    let sub = "-", ship = "-", total = "-";
+
+    if(fresh){
+
+        sub = rupiah(currentPreview.subtotal_produk);
+
+        if(currentPreview.tarif_pengiriman){
+            ship = rupiah(currentPreview.biaya_pengiriman);
+            total = rupiah(currentPreview.total_harga);
+        }
+
+    }else{
+
+        let list = readCartList();
+        let estimate = list.reduce((sum, item) => sum + (Number(item.price) || 0) * qtyOf(item), 0);
+
+        // Keranjang kosong: Rp 0 (seperti sebelumnya); selain itu perkiraan katalog
+        if(estimate > 0 || !list.length){ sub = rupiah(estimate); }
+    }
+
+    document.getElementById("subtotalPrice").textContent = sub;
+    document.getElementById("shippingCost").textContent = ship;
+    document.getElementById("totalPrice").textContent = total;
+}
+
+function changeCart(index, update){
+
+    let list = readCartList();
+
+    if(!list[index]){ return; }
+
+    update(list);
+    writeCartList(list);
+    cartChanged();
 }
 
 function increaseQty(index){
 
-    let cart =
-    JSON.parse(localStorage.getItem("cart"));
-
-    cart[index].qty++;
-
-    localStorage.setItem(
-        "cart",
-        JSON.stringify(cart)
-    );
-
-    location.reload();
+    changeCart(index, list => { list[index].qty = qtyOf(list[index]) + 1; });
 }
 
 function decreaseQty(index){
 
-    let cart =
-    JSON.parse(localStorage.getItem("cart"));
-
-    if(cart[index].qty > 1){
-
-        cart[index].qty--;
-    }
-
-    localStorage.setItem(
-        "cart",
-        JSON.stringify(cart)
-    );
-
-    location.reload();
+    changeCart(index, list => { if(qtyOf(list[index]) > 1){ list[index].qty = qtyOf(list[index]) - 1; } });
 }
 
 function deleteItem(index){
 
-    let cart =
-    JSON.parse(localStorage.getItem("cart"));
-
-    cart.splice(index,1);
-
-    localStorage.setItem(
-        "cart",
-        JSON.stringify(cart)
-    );
-
-    location.reload();
+    changeCart(index, list => { list.splice(index, 1); });
 }
 
 function addToCart(name,price,image){
 
-    let cart =
-    JSON.parse(localStorage.getItem("cart"))
-    || [];
+    let cart = readCartList();
 
-    let existing =
-    cart.find(item =>
-        item.name === name
-    );
+    let existing = cart.find(item => item.name === name);
 
-    if(existing){
+    if(existing){ existing.qty = qtyOf(existing) + 1; }
+    else{ cart.push({ name: name, price: price, image: image, qty: 1 }); }
 
-        existing.qty++;
-
-    }else{
-
-        cart.push({
-
-            name:name,
-
-            price:price,
-
-            image:image,
-
-            qty:1
-        });
-    }
-
-    localStorage.setItem(
-        "cart",
-        JSON.stringify(cart)
-    );
+    writeCartList(cart);
 
     // Toast (price-sync.js); alert hanya cadangan jika script tidak termuat
     if(window.showCartToast){ showCartToast(name); }
     else{ alert(name + " berhasil ditambahkan ke cart!"); }
 }
 
-// Kirim bukti pembayaran (checkout-order.js). Pesanan dibuat dengan
-// pembayaran Pending; Admin yang memverifikasi dan stok baru berkurang saat itu.
+/* ---------- Panel pembayaran ---------- */
+
+let confirmedTotal = null;  // total server yang ditampilkan saat panel dibuka
+
+function chosenMethod(){
+
+    return document.getElementById("qris").checked ? "QRIS" :
+           document.getElementById("bank").checked ? "Transfer Bank" : "";
+}
+
+function showMethodBox(){
+
+    let method = chosenMethod();
+
+    document.getElementById("qris-box").style.display = method === "QRIS" ? "block" : "none";
+    document.getElementById("bank-box").style.display = method === "Transfer Bank" ? "block" : "none";
+}
+
+function closePaymentPanel(){
+
+    if(confirmedTotal === null){ return; }
+
+    confirmedTotal = null;
+
+    document.getElementById("qris-box").style.display = "none";
+    document.getElementById("bank-box").style.display = "none";
+    document.getElementById("paymentUpload").hidden = true;
+    document.getElementById("paymentBtn").style.display = "";
+    if(window.SweetiisPaymentInfo){ SweetiisPaymentInfo.setTotal(null); }
+}
+
+function openPaymentPanel(total){
+
+    confirmedTotal = total;
+
+    showMethodBox();
+
+    document.getElementById("paymentBtn").style.display = "none";
+    document.getElementById("paymentUpload").hidden = false;
+    document.getElementById("payAmount").textContent = rupiah(total);
+    // Nominal QRIS/VA mengikuti total server yang sama
+    if(window.SweetiisPaymentInfo){ SweetiisPaymentInfo.setTotal(total); }
+}
+
+/* ---------- Penanganan error server ---------- */
+
+let lastForm = null;   // isian saat permintaan terakhir dikirim (untuk draf saat sesi berakhir)
+
+function snapshotForm(){
+
+    lastForm = {
+        fullName: document.getElementById("fullName").value,
+        phoneNumber: document.getElementById("phoneNumber").value,
+        address: document.getElementById("address").value,
+        region: regionSelect.value,
+        method: document.getElementById("qris").checked ? "qris" :
+                document.getElementById("bank").checked ? "bank" : ""
+    };
+
+    return lastForm;
+}
+
+function saveDraftAndLogin(message){
+
+    // Session sudah dihapus: isian ditandai milik pengunjung yang diminta login
+    SweetiisCustomer.claimCheckout();
+
+    try{
+
+        sessionStorage.setItem(SweetiisCustomer.DRAFT_KEY, JSON.stringify(
+            Object.assign({ at: Date.now() }, lastForm || snapshotForm())
+        ));
+
+        sessionStorage.setItem("sweetiisToast", JSON.stringify({
+            title: "Sesi login berakhir",
+            message: message || "Silakan login kembali untuk melanjutkan checkout.",
+            type: "error",
+            at: Date.now()
+        }));
+
+    }catch(e){ /* tanpa penyimpanan: tetap diarahkan */ }
+
+    window.location.href = SweetiisCustomer.CHECKOUT_LOGIN_URL;
+}
+
+const SERVER_FIELDS = {
+    nama_penerima: "fullName",
+    no_telepon_penerima: "phoneNumber",
+    alamat_pengiriman: "address",
+    tarif_pengiriman_id: "shippingRegion"
+};
+
+// redirectOnAuth: true saat Customer menekan tombol (bukan pratinjau otomatis)
+function handleServerError(res, redirectOnAuth){
+
+    if(res.status === 401){
+
+        if(redirectOnAuth){ saveDraftAndLogin(); return; }
+
+        setStatus("Sesi login Anda berakhir. Login kembali untuk melanjutkan checkout.", "error");
+        return;
+    }
+
+    let errors = res.errors || {};
+    let firstField = null;
+
+    Object.keys(SERVER_FIELDS).forEach(key => {
+
+        if(typeof errors[key] === "string"){
+
+            showFieldError(SERVER_FIELDS[key], errors[key]);
+            firstField = firstField || SERVER_FIELDS[key];
+        }
+    });
+
+    // Tarif berubah / dinonaktifkan: muat ulang daftar wilayah
+    if(errors.tarif_pengiriman_id){
+
+        regionSelect.value = "";
+        loadTariffs().then(() => showFieldError("shippingRegion", errors.tarif_pengiriman_id +
+            " Pilih ulang wilayah agar ongkos kirim dihitung ulang."));
+    }
+
+    if(firstField){ document.getElementById(firstField).focus(); }
+
+    setStatus(SweetiisCheckout.message(res, "Terjadi kesalahan. Coba lagi."), "error");
+}
+
+/* ---------- Tombol PAYMENT: periksa ulang ke server, buka panel ---------- */
+
+let checkoutBusy = false;
+
+function setCheckoutBusy(active, label){
+
+    checkoutBusy = active;
+
+    let button = document.getElementById("paymentBtn");
+
+    button.disabled = active;
+    button.textContent = active ? label : "PAYMENT";
+
+    if(!active){ updatePaymentButton(); }
+}
+
+function showQRIS(){
+
+    if(checkoutBusy){ return; }
+
+    if(confirmedTotal !== null){ showMethodBox(); return; } // ganti metode saat panel terbuka
+
+    if(!readCartList().length){
+
+        setStatus("Keranjang Anda masih kosong.", "error");
+        return;
+    }
+
+    if(!customerReady() || !shippingComplete() || !regionValid()){ return; }
+
+    if(!chosenMethod()){
+
+        alert("Silakan pilih metode pembayaran!");
+        return;
+    }
+
+    let req = cartRequest();
+
+    if(req.unknown){
+
+        setStatus("Sebagian produk di keranjang belum dikenali katalog. Muat ulang halaman lalu coba lagi.", "error");
+        return;
+    }
+
+    // Total yang terlihat Customer sebelum menekan tombol
+    let shownTotal = previewFresh() && currentPreview.dapat_dipesan
+        ? Number(currentPreview.total_harga) : null;
+
+    snapshotForm();
+    setCheckoutBusy(true, "Memeriksa pesanan...");
+
+    let seq = ++previewSeq;
+
+    SweetiisCheckout.preview(req.items, req.tarif).then(function(res){
+
+        if(seq === previewSeq){ previewSeq++; } // pratinjau otomatis yang tertunda diabaikan
+
+        setCheckoutBusy(false);
+
+        if(!res.ok){ handleServerError(res, true); return; }
+
+        currentPreview = res.data;
+        previewKey = requestKey(req);
+        renderCart();
+
+        if(!res.data.dapat_dipesan){
+
+            setStatus(previewMessage(res.data) || "Pesanan belum dapat dibuat.", "error");
+            return;
+        }
+
+        let total = Number(res.data.total_harga);
+
+        if(shownTotal !== total){
+
+            setStatus(
+                (shownTotal === null ? "Total pesanan dihitung server: " : "Total pesanan berubah menjadi ") +
+                rupiah(total) + ". Periksa ringkasan, lalu tekan PAYMENT sekali lagi.",
+                "info"
+            );
+            return;
+        }
+
+        // Selama QRIS/VA belum dikonfirmasi aktif (payment-info.js), jangan menyuruh membayar
+        var payActive = window.SweetiisPaymentInfo && SweetiisPaymentInfo.aktif();
+        setStatus("Total pesanan: " + rupiah(total) + ". " + (payActive
+            ? "Ikuti instruksi pembayaran, lalu unggah buktinya."
+            : "QRIS dan Virtual Account masih menunggu konfirmasi keaktifan. Jangan melakukan pembayaran sungguhan sebelum dikonfirmasi Admin."), "info");
+        openPaymentPanel(total);
+    });
+}
+
+/* ---------- Kirim bukti: buat pesanan lalu unggah ---------- */
+
 let paymentProcessing = false;
+let retryPayload = null;  // kiriman yang responsnya tidak diterima (UUID tetap)
 
 let proofPicker = SweetiisPhotoPicker.create(
     SweetiisPaymentProofs,
     function(){ setPaymentProcessing(false); }
 );
 
-function setPaymentProcessing(active){
+function setPaymentProcessing(active, label){
 
     paymentProcessing = active;
 
@@ -859,9 +1301,10 @@ function setPaymentProcessing(active){
     // Tidak dapat ditekan sebelum ada foto bukti
     button.disabled = active || !proofPicker.photo();
 
-    button.textContent = active
-        ? "Mengirim bukti..."
-        : "Kirim Bukti Pembayaran";
+    button.textContent = active ? (label || "Mengirim bukti...") : "Kirim Bukti Pembayaran";
+
+    SHIPPING_FIELDS.concat([regionSelect]).forEach(field => { field.readOnly = active; });
+    regionSelect.disabled = active || !tariffList || !tariffList.length;
 }
 
 document.getElementById("paymentUpload").addEventListener("submit", function(e){
@@ -871,76 +1314,135 @@ document.getElementById("paymentUpload").addEventListener("submit", function(e){
     sendPaymentProof();
 });
 
+function orderPayload(){
+
+    let req = cartRequest();
+
+    return {
+        items: req.items,
+        nama_penerima: document.getElementById("fullName").value.trim(),
+        no_telepon_penerima: document.getElementById("phoneNumber").value.trim(),
+        alamat_pengiriman: document.getElementById("address").value.trim(),
+        tarif_pengiriman_id: Number(req.tarif),
+        total_harga_diharapkan: confirmedTotal
+    };
+}
+
 function sendPaymentProof(){
 
-    if(paymentProcessing || !customerReady() || !shippingComplete()){ return; }
+    if(paymentProcessing || !customerReady() || !shippingComplete() || !regionValid()){ return; }
 
-    let paymentMethod =
-        document.getElementById("qris").checked ? "QRIS" :
-        document.getElementById("bank").checked ? "Transfer Bank" : "";
+    let method = chosenMethod();
 
-    if(!paymentMethod){
+    if(!method){
 
         proofPicker.showError("Pilih metode pembayaran terlebih dahulu.");
-
         return;
     }
 
     if(!proofPicker.photo()){
 
         proofPicker.showError("Unggah foto bukti pembayaran terlebih dahulu.");
-
         document.getElementById("photoButton").focus();
-
         return;
     }
 
+    if(confirmedTotal === null){
+
+        proofPicker.showError("Tekan PAYMENT untuk memeriksa total pesanan terlebih dahulu.");
+        return;
+    }
+
+    let payload = orderPayload();
+
+    // Retry setelah koneksi putus: isi yang sama dikirim ulang (Idempotency-Key sama)
+    if(retryPayload && JSON.stringify(retryPayload) !== JSON.stringify(payload)){ retryPayload = null; }
+
     proofPicker.showError("");
+    snapshotForm();
+    setPaymentProcessing(true, "Membuat pesanan...");
 
-    setPaymentProcessing(true);
+    SweetiisCheckout.createOrder(retryPayload || payload).then(function(res){
 
-    SweetiisCheckout.submitOrder(paymentMethod, proofPicker.photo()).then(function(result){
-
-        if(!result.ok){
-
-            // Keranjang tetap utuh; Customer dapat memperbaiki lalu mengirim lagi
-            proofPicker.showError(result.error);
+        if(!res.ok){
 
             setPaymentProcessing(false);
 
+            if(res.status === 0){
+
+                // Pesanan mungkin sudah tercatat: kirim ulang memakai UUID yang sama
+                retryPayload = payload;
+                proofPicker.showError("Koneksi terputus sebelum respons diterima. Tekan Kirim Bukti Pembayaran " +
+                    "sekali lagi; pesanan tidak akan dibuat dua kali.");
+                return;
+            }
+
+            retryPayload = null;
+
+            // Keranjang tetap utuh. Total/stok/tarif berubah: hitung ulang, tutup panel
+            if(res.status === 409 || res.status === 422){
+
+                closePaymentPanel();
+                refreshPreview().then(() => handleServerError(res, true));
+                return;
+            }
+
+            handleServerError(res, true);
+            proofPicker.showError(SweetiisCheckout.message(res, "Pesanan gagal dibuat."));
             return;
         }
 
-        localStorage.setItem("paymentMethod", paymentMethod);
+        retryPayload = null;
 
-        localStorage.setItem(
-            "paymentTotal",
-            "Rp " + result.order.total.toLocaleString("id-ID")
-        );
+        let order = res.order;
 
-        localStorage.setItem("orderId", result.order.id);
-
+        // Pesanan sudah tersimpan di server: baru sekarang keranjang dikosongkan
         localStorage.removeItem("cart");
 
-        window.location.href =
-            "success.html";
+        setPaymentProcessing(true, "Mengunggah bukti...");
+
+        return SweetiisCheckout.uploadProof(order.pesanan_id, method, proofPicker.photo()).then(function(up){
+
+            let id = encodeURIComponent(order.pesanan_id);
+
+            if(up.ok){
+
+                window.location.href = "success.html?id=" + id;
+                return;
+            }
+
+            // Pesanan tidak dibuat ulang: lanjutkan unggah di halaman pembayaran
+            try{
+                sessionStorage.setItem("sweetiisUploadNotice", JSON.stringify({
+                    id: order.pesanan_id,
+                    message: up.message || "Bukti pembayaran belum terkirim.",
+                    at: Date.now()
+                }));
+            }catch(e){ /* abaikan */ }
+
+            window.location.href = "payment-proof.html?id=" + id;
+        });
     });
 }
 
-// Instruksi mengikuti metode yang dipilih setelah panel terbuka
+// Ganti metode setelah panel terbuka: instruksi ikut berganti
 document.querySelectorAll('input[name="payment"]').forEach(radio=>{
 
     radio.addEventListener("change", function(){
 
-        if(document.getElementById("paymentBtn").style.display === "none"){
-
-            showQRIS();
-        }
+        if(confirmedTotal !== null){ showMethodBox(); }
     });
 });
 
-// Login/logout di tab lain
-window.addEventListener("storage", protectShipping);
+// Keranjang diubah di tab lain atau disinkronkan katalog (price-sync.js)
+window.addEventListener("storage", function(e){
+
+    protectShipping();
+
+    if(e.key === "cart" || e.key === "cartUnavailable"){ cartChanged(); }
+});
+
+window.addEventListener("sweetiis:cart-synced", function(){ renderCart(); });
 
 window.addEventListener("pageshow", function(event){
 
@@ -950,6 +1452,16 @@ window.addEventListener("pageshow", function(event){
     // Kembali dari halaman sukses: muat ulang agar keranjang lama tidak tampil
     if(event.persisted){ location.reload(); }
 });
+
+/* ---------- Mulai ---------- */
+
+renderCart();
+
+loadTariffs().then(refreshPreview);
+
+SweetiisCustomer.ready().then(function(){ refreshPreview(); });
+
+window.addEventListener(SweetiisCustomer.EVENT, function(){ refreshPreview(); });
 
 </script>
 <script src="cart-badge.js"></script>

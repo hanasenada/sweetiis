@@ -1,0 +1,28 @@
+/* =========================================================
+   SWEETIIS - KATALOG (products.html)
+   Filter Ketersediaan, Urutkan, dan Reset sudah dihapus dari tampilan
+   katalog; yang tersisa: tombol "Coba lagi" saat produk gagal dimuat dan
+   efek redup grid selama produk dimuat.
+   Warna & bentuk mengikuti tombol .filter-container di style.css.
+========================================================= */
+
+.catalog-retry{
+    height:36px;
+    padding:0 18px;
+    border:none;
+    border-radius:20px;
+    background:#F3F3F3;
+    font:inherit;
+    font-size:14px;
+    cursor:pointer;
+}
+
+.catalog-retry:hover{
+    background:#9B2335;
+    color:#FFFFFF;
+}
+
+.product-grid[aria-busy="true"]{
+    opacity:0.55;
+    transition:opacity .2s;
+}

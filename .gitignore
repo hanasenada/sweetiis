@@ -34,3 +34,9 @@ Thumbs.db
 
 # Repository Git lain yang tidak digunakan
 /Sweetiis/
+
+# File upload backend (gambar produk, bukti pembayaran/penerimaan)
+backend/uploads/
+
+# Session login backend (berisi ID session aktif)
+backend/instance/

@@ -4,10 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Kirim Ulang Bukti Pembayaran - Sweetiis</title>
+    <title>Kirim Bukti Pembayaran - Sweetiis</title>
 
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="customer-orders.css?v=4">
+    <link rel="stylesheet" href="payment-info.css?v=2">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
 
@@ -16,7 +17,7 @@
     <link rel="stylesheet"
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 </head>
-<body data-orders-page="payment">
+<body>
 
     <nav>
         <div class="logo">
@@ -51,22 +52,31 @@
         </a>
 
         <header class="co-head">
-            <h1>Kirim Ulang Bukti Pembayaran</h1>
+            <h1 id="payHeading">Kirim Bukti Pembayaran</h1>
             <p class="co-order-id" id="payOrderId"></p>
+            <!-- Status pembayaran dari server (payment-proof.js) -->
+            <p class="co-order-id" id="payStatus" role="status" hidden></p>
         </header>
 
-        <!-- Bukti tidak boleh dikirim: alasan dari sweetiis-store.js (checkPayment) -->
+        <!-- Bukti tidak boleh dikirim: alasan dari server (payment-proof.js) -->
         <section class="co-card co-message" id="payBlocked" hidden>
-            <h2>Bukti pembayaran tidak dapat dikirim</h2>
+            <h2 id="payBlockedTitle">Bukti pembayaran tidak dapat dikirim</h2>
             <p id="payBlockedText"></p>
         </section>
 
         <form class="co-card" id="payForm" novalidate hidden>
+            <!-- Pesanan dibuat di cart.html tetapi upload belum berhasil -->
+            <p class="co-note" id="payNotice" role="alert" hidden></p>
             <p class="co-note" id="payRejected" hidden></p>
 
             <dl class="co-rows co-pay-total">
                 <div class="is-total"><dt>Total Pembayaran</dt><dd id="payTotal"></dd></div>
             </dl>
+
+            <p class="co-intro" id="payDeadline" hidden></p>
+
+            <!-- Status keaktifan QRIS/VA (payment-info.js, CONFIG.aktif) -->
+            <div data-pay-notice></div>
 
             <fieldset class="co-methods">
                 <legend>Metode Pembayaran</legend>
@@ -74,37 +84,18 @@
                 <label class="co-method"><input type="radio" name="payMethod" value="Transfer Bank"> Transfer Bank</label>
             </fieldset>
 
-            <!-- Info pembayaran sama dengan checkout (cart.html) -->
+            <!-- Info pembayaran sama dengan checkout (cart.html), diisi
+                 payment-info.js; nominal = total pesanan dari server -->
             <div class="co-pay-info" id="payQrisInfo" hidden>
-                <img src="images/qris-payment.png" class="co-qris" alt="Kode QRIS contoh Sweetiis">
-                <div class="demo-note">
-                    <strong>Mode demo</strong>
-                    <p>Kode QRIS ini hanya contoh untuk demonstrasi, bukan QRIS resmi Sweetiis. Jangan memindai atau membayar dengan kode ini.</p>
-                </div>
+                <div data-pay-qris></div>
             </div>
 
             <div class="co-pay-info" id="payBankInfo" hidden>
-                <div class="bank-card">
-                    <div class="bank-header">
-                        <img src="images/bank.png" alt="Bank">
-                        <div>
-                            <h4>Bank Mandiri</h4>
-                            <p>Virtual Account</p>
-                        </div>
-                    </div>
-                    <div class="va-section">
-                        <label>Nomor Virtual Account</label>
-                        <div class="copy-box"><span>8801081234567890</span></div>
-                    </div>
-                </div>
-                <div class="demo-note">
-                    <strong>Mode demo</strong>
-                    <p>Nomor Virtual Account ini hanya contoh untuk demonstrasi, bukan rekening resmi Sweetiis. Jangan mengirim uang ke nomor ini.</p>
-                </div>
+                <div data-pay-va></div>
             </div>
 
             <p class="co-intro">
-                Unggah foto atau screenshot bukti pembayaran yang baru.
+                Unggah foto atau screenshot bukti pembayaran.
                 Bukti sebelumnya tetap tersimpan sebagai riwayat.
             </p>
 
@@ -221,13 +212,15 @@
 </footer>
 
     <script src="toast.js?v=3"></script>
-    <script src="products-data.js"></script>
-    <script src="sweetiis-store.js?v=3"></script>
-    <script src="customer-session.js"></script>
+    <script src="api-client.js"></script>
+    <script src="customer-session.js?v=4"></script>
     <script src="receipt-store.js?v=3"></script>
     <script src="payment-proof-store.js"></script>
     <script src="photo-picker.js"></script>
-    <script src="customer-orders.js?v=4"></script>
+    <!-- Data pesanan & upload dari backend (Tahap 4) -->
+    <script src="checkout-order.js?v=8"></script>
+    <script src="payment-info.js?v=2"></script>
+    <script src="payment-proof.js"></script>
 <script src="cart-badge.js"></script>
 </body>
 </html>

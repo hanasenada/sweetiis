@@ -55,9 +55,9 @@
             <p class="co-order-id" id="confirmOrderId"></p>
         </header>
 
-        <!-- Bukti tidak boleh dikirim: alasan dari sweetiis-store.js -->
+        <!-- Bukti tidak boleh dikirim: alasan dari data server (customer-orders.js) -->
         <section class="co-card co-message" id="confirmBlocked" hidden>
-            <h2>Bukti penerimaan tidak dapat dikirim</h2>
+            <h2 id="confirmBlockedTitle">Bukti penerimaan tidak dapat dikirim</h2>
             <p id="confirmBlockedText"></p>
         </section>
 
@@ -182,12 +182,12 @@
 </footer>
 
     <script src="toast.js?v=3"></script>
-    <script src="products-data.js"></script>
-    <script src="sweetiis-store.js?v=3"></script>
-    <script src="customer-session.js"></script>
+    <!-- Data pesanan dari backend (Tahap 5); data demo lama tidak dipakai -->
+    <script src="api-client.js"></script>
+    <script src="customer-session.js?v=4"></script>
     <script src="receipt-store.js?v=3"></script>
     <script src="photo-picker.js"></script>
-    <script src="customer-orders.js?v=4"></script>
+    <script src="customer-orders.js?v=6"></script>
 <script src="cart-badge.js"></script>
 </body>
 </html>

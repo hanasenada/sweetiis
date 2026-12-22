@@ -1,0 +1,12 @@
+{
+    // Live Server: jangan me-reload halaman karena file yang ditulis backend
+    // Flask (session, upload, cache Python) berubah di folder backend/.
+    // Empat pola pertama adalah bawaan Live Server dan tetap dipertahankan.
+    "liveServer.settings.ignoreFiles": [
+        ".vscode/**",
+        "**/*.scss",
+        "**/*.sass",
+        "**/*.ts",
+        "backend/**"
+    ]
+}

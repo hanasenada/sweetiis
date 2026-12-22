@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Profil Saya - Sweetiis</title>
+    <title>My Profile - Sweetiis</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
 
@@ -28,13 +28,13 @@
         </ul>
 
         <div class="icons">
-            <a href="products.html" aria-label="Cari produk">
+            <a href="products.html" aria-label="Search products">
                 <img class="search-icon" src="images/search.png" alt="">
             </a>
-            <a href="cart.html" aria-label="Keranjang">
+            <a href="cart.html" aria-label="Cart">
                 <img class="cart-icon" src="images/cart.png" alt="">
             </a>
-            <a href="profile.html" aria-label="Profil saya" aria-current="page">
+            <a href="profile.html" aria-label="My profile" aria-current="page">
                 <img class="profile-icon" src="images/person-circle 2.png" alt="">
             </a>
         </div>
@@ -44,8 +44,8 @@
 
         <!-- Tampil selama data Customer belum tersedia (lihat profile.js) -->
         <div class="profile-notice" id="profileNotice" role="status" hidden>
-            <p>Data akun belum tersedia.</p>
-            <a href="signin.html">Masuk</a>
+            <p>Account information is not available yet.</p>
+            <a href="signin.html">Sign In</a>
         </div>
 
         <!-- Kartu profil -->
@@ -54,102 +54,99 @@
                 <span id="profileInitials" aria-hidden="true"></span>
             </div>
 
-            <h1 id="profileName">Pelanggan Sweetiis</h1>
+            <h1 id="profileName">Sweetiis Customer</h1>
 
             <!-- Tampil hanya jika data loyalitas tersedia (lihat profile.js) -->
             <p class="profile-badge" id="profileBadge" hidden>
                 <img src="images/profile/badge-check.svg" alt="">
-                Pelanggan Setia
+                Loyal Customer
             </p>
         </section>
 
         <!-- Informasi pribadi -->
         <section class="profile-section" aria-labelledby="infoTitle">
-            <h2 id="infoTitle">Informasi Pribadi</h2>
+            <div class="profile-section-head">
+                <h2 id="infoTitle">Personal Information</h2>
+                <!-- Hanya tampil untuk Customer yang login (profile.js) -->
+                <button type="button" class="profile-link" id="infoEditBtn" hidden>Edit</button>
+            </div>
 
             <dl class="profile-info">
                 <div class="profile-info-card">
                     <img src="images/profile/email.svg" alt="">
                     <div>
                         <dt>Email</dt>
-                        <dd id="profileEmail">Belum tersedia</dd>
+                        <dd id="profileEmail">Not available</dd>
                     </div>
                 </div>
 
                 <div class="profile-info-card">
                     <img src="images/profile/phone.svg" alt="">
                     <div>
-                        <dt>No. Tlpn</dt>
-                        <dd id="profilePhone">Belum tersedia</dd>
+                        <dt>Phone Number</dt>
+                        <dd id="profilePhone">Not available</dd>
                     </div>
                 </div>
 
-                <!-- Dari data registrasi (customer-account.js). Tabel customer
-                     di database belum memiliki kolom jenis kelamin. -->
+                <!-- Kolom jenis_kelamin tabel customer -->
                 <div class="profile-info-card">
                     <img src="images/profile/gender.svg" alt="">
                     <div>
-                        <dt>Jenis Kelamin</dt>
-                        <dd id="profileGender">Belum tersedia</dd>
+                        <dt>Gender</dt>
+                        <dd id="profileGender">Not available</dd>
                     </div>
                 </div>
             </dl>
-        </section>
 
-        <!-- Alamat -->
-        <section class="profile-section" aria-labelledby="addressTitle">
-            <div class="profile-section-head">
-                <h2 id="addressTitle">Alamat Saya</h2>
-                <button type="button" class="profile-link" data-unavailable="Daftar alamat">Lihat Semua</button>
-            </div>
+            <!-- Ubah nama, No. HP, dan jenis kelamin (profile.js).
+                 Email hanya ditampilkan: tidak dapat diubah. -->
+            <form class="profile-address-form profile-info-form" id="infoForm" novalidate hidden>
+                <label for="infoName">Full Name</label>
+                <input type="text" id="infoName" maxlength="100" autocomplete="name"
+                       aria-describedby="infoNameError">
+                <small class="profile-address-error" id="infoNameError" role="alert"></small>
 
-            <div class="profile-address">
-                <div class="profile-address-head">
-                    <img src="images/profile/home.svg" alt="">
-                    <h3>Rumah Utama</h3>
-                    <span class="profile-tag" id="profileAddressTag" hidden>Utama</span>
-                    <button type="button" class="profile-address-edit" id="addressEditBtn" aria-label="Ubah alamat" hidden>
-                        <img src="images/profile/location.svg" alt="">
-                        Ubah
-                    </button>
+                <label for="infoPhone">Phone Number</label>
+                <input type="tel" id="infoPhone" inputmode="numeric" maxlength="15" autocomplete="tel"
+                       placeholder="e.g. 081234567890" aria-describedby="infoPhoneError">
+                <small class="profile-address-error" id="infoPhoneError" role="alert"></small>
+
+                <!-- value = isi kolom jenis_kelamin di database; hanya teksnya berbahasa Inggris -->
+                <label for="infoGender">Gender</label>
+                <select id="infoGender" aria-describedby="infoGenderError">
+                    <option value="" disabled>Select gender</option>
+                    <option value="Laki-laki">Male</option>
+                    <option value="Perempuan">Female</option>
+                </select>
+                <small class="profile-address-error" id="infoGenderError" role="alert"></small>
+
+                <label for="infoEmail">Email</label>
+                <input type="email" id="infoEmail" readonly aria-describedby="infoEmailNote">
+                <small class="profile-info-note" id="infoEmailNote">Your email is used to sign in and cannot be changed.</small>
+
+                <div class="profile-address-actions">
+                    <button type="button" class="profile-btn-outline" id="infoCancelBtn">Cancel</button>
+                    <button type="submit" class="profile-btn" id="infoSaveBtn">Save</button>
                 </div>
-                <p id="profileAddress">Alamat belum tersedia</p>
-
-                <!-- Belum ada alamat tersimpan -->
-                <button type="button" class="profile-address-add" id="addressAddBtn" hidden>+ Tambah Alamat</button>
-
-                <!-- Tambah / ubah alamat (profile.js) -->
-                <form class="profile-address-form" id="addressForm" novalidate hidden>
-                    <label for="addressInput">Alamat lengkap</label>
-                    <textarea id="addressInput" rows="3" maxlength="300"
-                              autocomplete="street-address"
-                              placeholder="contoh: Jln.Letjend  S parman III NO 12b"
-                              aria-describedby="addressError"></textarea>
-                    <small class="profile-address-error" id="addressError" role="alert"></small>
-                    <div class="profile-address-actions">
-                        <button type="button" class="profile-btn-outline" id="addressCancelBtn">Batal</button>
-                        <button type="submit" class="profile-btn">Simpan</button>
-                    </div>
-                </form>
-            </div>
+            </form>
         </section>
 
         <!-- Pengaturan akun -->
         <section class="profile-section" aria-labelledby="settingsTitle">
-            <h2 id="settingsTitle">Pengaturan Akun</h2>
+            <h2 id="settingsTitle">Account Settings</h2>
 
             <ul class="profile-menu">
                 <li>
                     <a href="order-status.html">
                         <span class="profile-menu-icon"><img src="images/profile/orders.svg" alt=""></span>
-                        Riwayat Pesanan
+                        Order History
                         <img class="profile-chevron" src="images/profile/chevron.svg" alt="">
                     </a>
                 </li>
                 <li>
                     <a href="contact-us.html">
                         <span class="profile-menu-icon"><img src="images/profile/help.svg" alt=""></span>
-                        Pusat Bantuan
+                        Help Center
                         <img class="profile-chevron" src="images/profile/chevron.svg" alt="">
                     </a>
                 </li>
@@ -157,7 +154,7 @@
                     <!-- Mengakhiri sesi Customer (lihat profile.js) -->
                     <a class="profile-logout" href="signin.html">
                         <span class="profile-menu-icon"><img src="images/profile/logout.svg" alt=""></span>
-                        Keluar
+                        Log Out
                         <img class="profile-chevron" src="images/profile/chevron-red.svg" alt="">
                     </a>
                 </li>
@@ -166,10 +163,11 @@
 
     </main>
 
+    <script src="api-client.js"></script>
     <script src="toast.js?v=3"></script>
-    <script src="customer-session.js"></script>
-    <script src="customer-account.js"></script>
-    <script src="profile.js?v=3"></script>
+    <script src="customer-session.js?v=4"></script>
+    <script src="customer-account.js?v=4"></script>
+    <script src="profile.js?v=5"></script>
 <script src="cart-badge.js"></script>
 </body>
 </html>

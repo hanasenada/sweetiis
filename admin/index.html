@@ -1,8 +1,10 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <!-- Hanya bisa dibuka setelah login Admin (lihat ../admin-auth.js) -->
-    <script src="../admin-auth.js?v=3" data-admin-guard></script>
+    <!-- Hanya dikirim server kepada session Admin (backend/routes/frontend.py);
+         admin-auth.js menangani session yang berakhir selama halaman terbuka -->
+    <script src="../api-client.js"></script>
+    <script src="../admin-auth.js?v=4" data-admin-guard></script>
     <script src="../toast.js?v=3" defer></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -29,12 +31,13 @@
             <section class="ad-page-head">
                 <div class="db-heading">
                     <h1>Overview</h1>
-                    <p>Ringkasan toko Sweetiis dari data pesanan dan stok yang tersimpan.</p>
+                    <p>Ringkasan toko Sweetiis dari data pesanan, pembayaran, dan stok di database.</p>
                 </div>
             </section>
 
             <!-- Ringkasan pesanan & pendapatan -->
             <section class="ad-stats" id="dashStats" aria-live="polite"></section>
+            <p class="ad-help" id="revenueNote" style="margin:-12px 0 20px"></p>
 
             <!-- Grafik penjualan -->
             <section class="ad-card ad-section">
@@ -88,9 +91,7 @@
         </main>
     </div>
 
-    <script src="../products-data.js"></script>
-    <script src="../sweetiis-store.js?v=3"></script>
-    <script src="admin-shell.js"></script>
-    <script src="dashboard.js?v=2"></script>
+    <script src="admin-shell.js?v=6"></script>
+    <script src="dashboard.js?v=6"></script>
 </body>
 </html>

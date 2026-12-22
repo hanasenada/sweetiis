@@ -52,7 +52,7 @@
 
     </nav>
 
-    <section class="product-detail generic-detail"><!-- Halaman detail umum untuk produk baru dari Admin: detail.html?id=<id produk>. Isi diambil dari katalog oleh price-sync.js. -->
+    <section class="product-detail generic-detail"><!-- Halaman detail umum untuk produk tanpa halaman sendiri: detail.html?slug=<slug> (atau ?id=<produk_id>). Isi diambil dari GET /api/produk/slug/<slug> oleh price-sync.js. -->
 
     <div class="detail-card">
 
@@ -213,8 +213,8 @@ function addToCart(name, price, image){
 
 </script>
 
-<!-- Katalog & sinkronisasi harga (sumber harga tunggal) -->
-<script src="products-data.js"></script>
+<!-- Katalog dari backend (api-client.js = satu-satunya jalur ke API) -->
+<script src="api-client.js"></script>
 <script src="price-sync.js"></script>
 <script src="cart-badge.js"></script>
 </body>

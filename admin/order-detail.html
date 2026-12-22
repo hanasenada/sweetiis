@@ -1,8 +1,10 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <!-- Hanya bisa dibuka setelah login Admin (lihat ../admin-auth.js) -->
-    <script src="../admin-auth.js?v=3" data-admin-guard></script>
+    <!-- Hanya dikirim server kepada session Admin (backend/routes/frontend.py);
+         admin-auth.js menangani session yang berakhir selama halaman terbuka -->
+    <script src="../api-client.js"></script>
+    <script src="../admin-auth.js?v=4" data-admin-guard></script>
     <script src="../toast.js?v=3" defer></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -14,7 +16,7 @@
 
     <link rel="stylesheet" href="dashboard.css">
     <link rel="stylesheet" href="products.css">
-    <link rel="stylesheet" href="admin.css?v=2">
+    <link rel="stylesheet" href="admin.css?v=6">
 </head>
 <body class="db-body" data-admin-page="orders" data-admin-title="Detail Pesanan">
 
@@ -26,7 +28,7 @@
 
         <main class="db-content ad-content">
 
-            <a href="orders.html" class="ad-back">
+            <a href="orders.html" class="ad-back" id="backLink">
                 <svg class="db-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
                 Kembali ke Orders &amp; Payments
             </a>
@@ -44,7 +46,7 @@
         </main>
     </div>
 
-    <!-- ================= MODAL: VERIFIKASI ================= -->
+    <!-- ================= MODAL: VERIFIKASI PEMBAYARAN ================= -->
     <div class="pr-modal" id="verifyModal" hidden>
         <div class="pr-modal-backdrop" data-close></div>
         <div class="pr-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="verifyTitle">
@@ -55,10 +57,10 @@
                 </button>
             </div>
             <div class="pr-modal-body">
-                <p class="ad-help" style="margin-bottom:12px">Pastikan dana sudah diterima. Setelah diverifikasi, stok berkurang sesuai pesanan dan status menjadi Diproses.</p>
+                <p class="ad-help" style="margin-bottom:12px">Pastikan dana sudah diterima sesuai nominal. Setelah diverifikasi, stok berkurang sesuai pesanan dan status menjadi Diproses. Keputusan ini tidak dapat dibatalkan.</p>
                 <div class="ad-table-wrap">
                     <table class="ad-table" style="min-width:0">
-                        <thead><tr><th>Produk</th><th class="is-num">Dipesan</th><th class="is-num">Stok</th><th class="is-num">Sisa</th></tr></thead>
+                        <thead><tr><th>Produk</th><th class="is-num">Dipesan</th><th class="is-num">Stok Fisik</th><th class="is-num">Sisa</th></tr></thead>
                         <tbody id="verifyStockBody"></tbody>
                     </table>
                 </div>
@@ -71,7 +73,7 @@
         </div>
     </div>
 
-    <!-- ================= MODAL: TOLAK ================= -->
+    <!-- ================= MODAL: TOLAK PEMBAYARAN ================= -->
     <div class="pr-modal" id="rejectModal" hidden>
         <div class="pr-modal-backdrop" data-close></div>
         <div class="pr-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="rejectTitle">
@@ -83,9 +85,9 @@
             </div>
             <div class="pr-modal-body">
                 <div class="pr-field">
-                    <label class="pr-label" for="rejectReason">Alasan penolakan</label>
-                    <textarea id="rejectReason" rows="3" maxlength="200" placeholder="Contoh: Nominal transfer tidak sesuai / bukti tidak terbaca"></textarea>
-                    <small class="ad-help">Stok tidak berubah. Pesanan tetap menunggu pembayaran dan dapat dibatalkan.</small>
+                    <label class="pr-label" for="rejectReason">Alasan penolakan (wajib)</label>
+                    <textarea id="rejectReason" rows="3" maxlength="500" placeholder="Contoh: Nominal transfer tidak sesuai / bukti tidak terbaca"></textarea>
+                    <small class="ad-help">Alasan terlihat oleh Customer. Stok tidak berubah. Bukti lama tetap tersimpan dan Customer dapat mengunggah bukti baru.</small>
                 </div>
                 <small class="pr-error" id="rejectError" role="alert"></small>
             </div>
@@ -96,7 +98,7 @@
         </div>
     </div>
 
-    <!-- ================= MODAL: BUKTI PEMBAYARAN ================= -->
+    <!-- ================= MODAL: FOTO BUKTI ================= -->
     <div class="pr-modal" id="proofModal" hidden>
         <div class="pr-modal-backdrop" data-close></div>
         <div class="pr-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="proofTitle">
@@ -125,9 +127,9 @@
             </div>
             <div class="pr-modal-body">
                 <div class="pr-field">
-                    <label class="pr-label" for="receiptRejectReason">Alasan penolakan (opsional)</label>
-                    <textarea id="receiptRejectReason" rows="3" maxlength="200" placeholder="Contoh: Foto buram / barang tidak terlihat"></textarea>
-                    <small class="ad-help">Alasan terlihat oleh Customer. Pesanan tetap Dikirim dan Customer dapat mengirim foto baru.</small>
+                    <label class="pr-label" for="receiptRejectReason">Alasan penolakan (wajib)</label>
+                    <textarea id="receiptRejectReason" rows="3" maxlength="500" placeholder="Contoh: Foto buram / barang tidak terlihat"></textarea>
+                    <small class="ad-help">Alasan terlihat oleh Customer. Pesanan tetap Dikirim, foto lama tetap tersimpan, dan Customer dapat mengirim foto baru.</small>
                 </div>
                 <small class="pr-error" id="receiptRejectError" role="alert"></small>
             </div>
@@ -138,11 +140,73 @@
         </div>
     </div>
 
-    <script src="../products-data.js"></script>
-    <script src="../sweetiis-store.js?v=3"></script>
-    <script src="../receipt-store.js?v=3"></script>
-    <script src="../payment-proof-store.js"></script>
-    <script src="admin-shell.js?v=2"></script>
-    <script src="order-detail.js?v=3"></script>
+    <!-- ================= MODAL: KIRIM / PERBARUI INFO PENGIRIMAN ================= -->
+    <div class="pr-modal" id="shipModal" hidden>
+        <div class="pr-modal-backdrop" data-close></div>
+        <div class="pr-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="shipTitle">
+            <div class="pr-modal-header">
+                <h2 id="shipTitle">Tandai Pesanan Dikirim</h2>
+                <button type="button" class="pr-modal-close" data-close aria-label="Tutup">
+                    <svg class="db-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+            <form id="shipForm" novalidate>
+                <div class="pr-modal-body">
+                    <p class="ad-help" id="shipIntro" style="margin-bottom:12px"></p>
+                    <div class="pr-field">
+                        <label class="pr-label" for="shipCourier">Kurir</label>
+                        <input type="text" id="shipCourier" maxlength="50" placeholder="Contoh: Kurir toko / JNE / J&amp;T" autocomplete="off">
+                    </div>
+                    <div class="pr-field">
+                        <label class="pr-label" for="shipResi">Nomor resi</label>
+                        <input type="text" id="shipResi" maxlength="50" placeholder="Kosongkan jika kurir tidak memakai resi" autocomplete="off" spellcheck="false">
+                        <small class="ad-help">Huruf, angka, '-', '/', atau '.', tanpa spasi. Terlihat oleh Customer di halaman Status Pesanan.</small>
+                    </div>
+                    <div class="pr-field" id="shipDateField">
+                        <label class="pr-label" for="shipDate">Tanggal &amp; waktu dikirim (opsional)</label>
+                        <input type="datetime-local" id="shipDate">
+                        <small class="ad-help">Kosongkan untuk memakai waktu sekarang. Tidak boleh di masa depan.</small>
+                    </div>
+                    <div class="pr-field">
+                        <label class="pr-label" for="shipNote">Catatan (opsional)</label>
+                        <textarea id="shipNote" rows="2" maxlength="500" placeholder="Catatan untuk riwayat pesanan"></textarea>
+                    </div>
+                    <small class="pr-error" id="shipError" role="alert"></small>
+                </div>
+                <div class="pr-modal-footer">
+                    <button type="button" class="pr-btn-outline" data-close>Batal</button>
+                    <button type="submit" class="pr-btn-primary" id="shipSubmit">Tandai Dikirim</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================= MODAL: BATALKAN PESANAN ================= -->
+    <div class="pr-modal" id="cancelModal" hidden>
+        <div class="pr-modal-backdrop" data-close></div>
+        <div class="pr-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="cancelTitle">
+            <div class="pr-modal-header">
+                <h2 id="cancelTitle">Batalkan Pesanan</h2>
+                <button type="button" class="pr-modal-close" data-close aria-label="Tutup">
+                    <svg class="db-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+            <div class="pr-modal-body">
+                <div class="pr-field">
+                    <label class="pr-label" for="cancelReason">Alasan pembatalan (wajib)</label>
+                    <textarea id="cancelReason" rows="3" maxlength="500" placeholder="Contoh: Customer meminta pembatalan"></textarea>
+                    <small class="ad-help" id="cancelHelp">Pembatalan tidak dapat diubah kembali.</small>
+                </div>
+                <small class="pr-error" id="cancelError" role="alert"></small>
+            </div>
+            <div class="pr-modal-footer">
+                <button type="button" class="pr-btn-outline" data-close>Kembali</button>
+                <button type="button" class="pr-btn-primary" id="confirmCancelBtn">Batalkan Pesanan</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="admin-shell.js?v=6"></script>
+    <script src="order-detail.js?v=6"></script>
 </body>
 </html>

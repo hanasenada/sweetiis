@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <!-- Hanya dikirim server kepada session Admin (backend/routes/frontend.py);
+         admin-auth.js menangani session yang berakhir selama halaman terbuka -->
+    <script src="../api-client.js"></script>
+    <script src="../admin-auth.js?v=4" data-admin-guard></script>
+    <script src="../toast.js?v=3" defer></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pengiriman - Sweetiis Admin</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="dashboard.css">
+    <link rel="stylesheet" href="products.css">
+    <link rel="stylesheet" href="admin.css?v=6">
+</head>
+<body class="db-body" data-admin-page="shipping" data-admin-title="Pengiriman">
+
+    <aside class="db-sidebar" id="dbSidebar"></aside>
+    <div class="db-overlay" id="dbOverlay"></div>
+
+    <div class="db-main">
+        <header class="db-topbar" id="dbTopbar"></header>
+
+        <main class="db-content ad-content">
+
+            <section class="ad-page-head">
+                <div class="db-heading">
+                    <h1>Pengiriman</h1>
+                    <p>Kirim pesanan yang sudah dibayar, isi kurir dan nomor resi, dan pantau penerimaan.</p>
+                </div>
+            </section>
+
+            <section class="ad-stats" id="shipStats" aria-live="polite"></section>
+
+            <section class="ad-card">
+                <div class="ad-toolbar">
+                    <label class="pr-search">
+                        <svg class="db-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        <input type="search" id="shipSearch" placeholder="Cari #SWT, penerima, telepon, atau resi..." aria-label="Cari pengiriman" autocomplete="off">
+                    </label>
+                    <select class="ad-select" id="shipStatus" aria-label="Filter status pengiriman">
+                        <option value="all">Semua status pengiriman</option>
+                        <option value="siap">Siap dikirim (sudah dibayar)</option>
+                        <option value="Preparing">Disiapkan</option>
+                        <option value="Shipped">Dikirim</option>
+                        <option value="Delivered">Diterima</option>
+                    </select>
+                    <select class="ad-select" id="shipSort" aria-label="Urutan">
+                        <option value="terbaru">Pesanan terbaru</option>
+                        <option value="terlama">Pesanan terlama</option>
+                        <option value="dikirim_terbaru">Dikirim terbaru</option>
+                    </select>
+                    <div class="ad-range">
+                        <span class="ad-toolbar-label">Dari</span>
+                        <input type="date" class="ad-input-date" id="shipFrom" aria-label="Dari tanggal pesanan">
+                        <span class="ad-toolbar-label">s/d</span>
+                        <input type="date" class="ad-input-date" id="shipTo" aria-label="Sampai tanggal pesanan">
+                    </div>
+                    <button type="button" class="pr-btn-outline ad-btn-sm" id="shipReset">Reset</button>
+                </div>
+                <div class="ad-table-wrap">
+                    <table class="ad-table">
+                        <thead>
+                            <tr>
+                                <th>ID Pesanan</th>
+                                <th>Penerima</th>
+                                <th>Wilayah</th>
+                                <th>Status</th>
+                                <th>Kurir &amp; Resi</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="shipTableBody"></tbody>
+                    </table>
+                </div>
+                <div class="pr-footer">
+                    <p class="pr-showing" id="shipShowing"></p>
+                    <button type="button" class="pr-btn-outline ad-btn-sm" id="shipMore" hidden>Tampilkan lebih banyak</button>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ================= MODAL: KIRIM / PERBARUI INFO PENGIRIMAN ================= -->
+    <div class="pr-modal" id="shipModal" hidden>
+        <div class="pr-modal-backdrop" data-close></div>
+        <div class="pr-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="shipTitle">
+            <div class="pr-modal-header">
+                <h2 id="shipTitle">Tandai Pesanan Dikirim</h2>
+                <button type="button" class="pr-modal-close" data-close aria-label="Tutup">
+                    <svg class="db-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+            <form id="shipForm" novalidate>
+                <div class="pr-modal-body">
+                    <p class="ad-help" id="shipIntro" style="margin-bottom:12px"></p>
+                    <div class="pr-field">
+                        <label class="pr-label" for="shipCourier">Kurir</label>
+                        <input type="text" id="shipCourier" maxlength="50" placeholder="Contoh: Kurir toko / JNE / J&amp;T" autocomplete="off">
+                    </div>
+                    <div class="pr-field">
+                        <label class="pr-label" for="shipResi">Nomor resi</label>
+                        <input type="text" id="shipResi" maxlength="50" placeholder="Kosongkan jika kurir tidak memakai resi" autocomplete="off" spellcheck="false">
+                        <small class="ad-help">Huruf, angka, '-', '/', atau '.', tanpa spasi. Terlihat oleh Customer di halaman Status Pesanan.</small>
+                    </div>
+                    <div class="pr-field" id="shipDateField">
+                        <label class="pr-label" for="shipDate">Tanggal &amp; waktu dikirim (opsional)</label>
+                        <input type="datetime-local" id="shipDate">
+                        <small class="ad-help">Kosongkan untuk memakai waktu sekarang. Tidak boleh di masa depan.</small>
+                    </div>
+                    <div class="pr-field">
+                        <label class="pr-label" for="shipNote">Catatan (opsional)</label>
+                        <textarea id="shipNote" rows="2" maxlength="500" placeholder="Catatan untuk riwayat pesanan"></textarea>
+                    </div>
+                    <small class="pr-error" id="shipError" role="alert"></small>
+                </div>
+                <div class="pr-modal-footer">
+                    <button type="button" class="pr-btn-outline" data-close>Batal</button>
+                    <button type="submit" class="pr-btn-primary" id="shipSubmit">Tandai Dikirim</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="admin-shell.js?v=6"></script>
+    <script src="shipping.js?v=6"></script>
+</body>
+</html>

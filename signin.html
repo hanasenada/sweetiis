@@ -92,21 +92,31 @@
     </section>
 
 
-<!-- Login Admin (mode demo) & toast notifikasi -->
-<script src="admin-auth.js?v=3"></script>
+<!-- Login lewat backend (api-client.js) & toast notifikasi -->
+<script src="api-client.js"></script>
+<script src="admin-auth.js?v=4"></script>
 <script src="toast.js?v=3"></script>
-<script src="customer-session.js"></script>
-<script src="customer-account.js"></script>
+<script src="customer-session.js?v=4"></script>
 
 <script>
 
-// signin.html?admin=1 = halaman login Admin (dipakai pengunci halaman Admin)
-const ADMIN_MODE =
-    new URLSearchParams(window.location.search).get("admin") === "1";
+// Halaman login Admin: /admin (pintu masuk Admin, disajikan server dari file
+// ini) atau alamat lama signin.html?admin=1
+const PARAMS =
+    new URLSearchParams(window.location.search);
 
-const ADMIN_EMAIL = "admin@sweetiis.example";
+const ADMIN_MODE =
+    PARAMS.get("admin") === "1" ||
+    window.location.pathname.replace(/\/+$/, "") === "/admin";
 
 const ADMIN_DASHBOARD = "admin/index.html";
+
+// Alasan dialihkan ke sini oleh penjaga halaman Admin (server / admin-auth.js)
+const REASONS = {
+    login: ["Akses ditolak", "Silakan login sebagai Admin terlebih dahulu."],
+    sesi: ["Sesi Admin berakhir", "Silakan login kembali."],
+    customer: ["Halaman khusus Admin", "Anda sedang login sebagai Customer. Login Admin akan mengakhiri sesi Customer di browser ini."]
+};
 
 // Toast (toast.js); alert hanya cadangan jika script tidak termuat
 function notify(title, message, type){
@@ -130,26 +140,29 @@ function notifyNextPage(title, message){
     }
 }
 
-function isAdminEmail(email){
-
-    if(window.SweetiisAdminAuth){
-
-        return SweetiisAdminAuth.isAdminEmail(email);
-    }
-
-    return email.trim().toLowerCase() === ADMIN_EMAIL;
-}
-
 // Tampilan mode Admin (desain tetap sama, hanya teks)
 if(ADMIN_MODE){
 
-    // Admin yang sesinya masih aktif langsung ke dashboard
-    if(
-        window.SweetiisAdminAuth &&
-        SweetiisAdminAuth.isLoggedIn()
-    ){
+    // Admin yang sesinya masih aktif (menurut server) langsung ke dashboard
+    SweetiisAdminAuth.ready(true).then(function(state){
 
-        window.location.replace(ADMIN_DASHBOARD);
+        if(state.loggedIn){ window.location.replace(ADMIN_DASHBOARD); return; }
+
+        // Membuka /admin langsung saat login sebagai Customer
+        if(!PARAMS.get("alasan") && state.role === "customer"){
+
+            window.addEventListener("load", function(){ notify(REASONS.customer[0], REASONS.customer[1], "error"); });
+
+            if(document.readyState === "complete"){ notify(REASONS.customer[0], REASONS.customer[1], "error"); }
+        }
+    });
+
+    let reason = REASONS[PARAMS.get("alasan")];
+
+    if(reason){
+
+        // Tunggu toast.js (dimuat bersamaan) siap
+        window.addEventListener("load", function(){ notify(reason[0], reason[1], "error"); });
     }
 
     document.querySelector(".login-right h2").textContent =
@@ -159,7 +172,7 @@ if(ADMIN_MODE){
         "Admin Sign In - Sweetiis";
 
     document.getElementById("email").placeholder =
-        ADMIN_EMAIL;
+        "Email Admin";
 
     let signup =
         document.querySelector(".signup-link");
@@ -168,16 +181,62 @@ if(ADMIN_MODE){
 
         signup.style.display = "none";
     }
+
+}else if(PARAMS.get("next")){
+
+    // Diminta login oleh checkout / status pesanan, tetapi ternyata
+    // sudah login sebagai Customer: langsung ke tujuan
+    SweetiisCustomer.ready().then(function(state){
+
+        if(state.loggedIn){ window.location.replace(SweetiisCustomer.afterLoginUrl()); }
+    });
 }
 
 // Login diminta halaman lain (?next=): bawa tujuan ke halaman daftar
 document.querySelector(".signup-link a").href =
     SweetiisCustomer.withNext("register.html");
 
+const LOGIN_BUTTON =
+    document.querySelector(".login-btn");
+
+let busy = false;
+
+function setBusy(value){
+
+    busy = value;
+
+    LOGIN_BUTTON.disabled = value;
+
+    LOGIN_BUTTON.setAttribute("aria-busy", value ? "true" : "false");
+}
+
+// Pesan gagal dari server (password salah, terlalu banyak percobaan,
+// server tidak terjangkau)
+function loginFailed(res, title){
+
+    let message = res.message || "Login gagal. Coba lagi.";
+
+    if(res.status === 401){
+
+        message = ADMIN_MODE
+            ? "Email atau password Admin salah."
+            : "Email atau password salah. Belum punya akun? Daftar terlebih dahulu.";
+    }
+
+    notify(title, message, "error");
+
+    if(res.status === 401 || res.status === 422){
+
+        document.getElementById("password").value = "";
+    }
+}
+
 function login(){
 
+    if(busy){ return; }
+
     let email =
-        document.getElementById("email").value;
+        document.getElementById("email").value.trim();
 
     let password =
         document.getElementById("password").value;
@@ -196,27 +255,23 @@ function login(){
         return;
     }
 
+    setBusy(true);
+
     // ---- Login Admin ----
-    // Dari signin.html?admin=1 SEMUA percobaan login diperiksa sebagai
-    // Admin; dari signin.html biasa hanya email Admin. Percobaan Admin
-    // tidak pernah dialihkan ke login Customer.
-    if(
-        ADMIN_MODE ||
-        isAdminEmail(email)
-    ){
+    // Hanya dari signin.html?admin=1. Percobaan Admin tidak pernah
+    // dialihkan ke login Customer.
+    if(ADMIN_MODE){
 
-        if(!window.SweetiisAdminAuth){
+        SweetiisAdminAuth.login(email, password).then(function(res){
 
-            notify(
-                "Login Admin tidak dapat diproses",
-                "Sistem login Admin gagal dimuat. Muat ulang halaman.",
-                "error"
-            );
+            if(!res.ok){
 
-            return;
-        }
+                setBusy(false);
 
-        if(SweetiisAdminAuth.login(email, password)){
+                loginFailed(res, "Login Admin gagal");
+
+                return;
+            }
 
             notifyNextPage(
                 "Login Admin berhasil",
@@ -224,66 +279,41 @@ function login(){
             );
 
             window.location.href =
-            ADMIN_DASHBOARD;
+                ADMIN_DASHBOARD;
+        });
 
-        }else{
+        return;
+    }
 
-            notify(
-                "Login Admin gagal",
-                "Email atau password Admin salah.",
-                "error"
-            );
+    // ---- Login Customer ----
+    SweetiisCustomer.login(email, password).then(function(res){
 
-            document.getElementById("password").value = "";
+        if(!res.ok){
+
+            setBusy(false);
+
+            loginFailed(res, "Login gagal");
+
+            return;
         }
 
-        return;
-    }
-
-    // ---- Login Customer (akun demo, lihat customer-account.js) ----
-    let account =
-        SweetiisAccount.verify(email, password);
-
-    if(!account){
-
         notify(
-            "Login gagal",
-            "Email atau password salah. Belum punya akun? Daftar terlebih dahulu.",
-            "error"
+            "Login Successful!",
+            "Selamat datang di Sweetiis."
         );
 
-        document.getElementById("password").value = "";
-
-        return;
-    }
-
-    if(!SweetiisCustomer.login(account.email)){
-
-        notify(
-            "Login tidak dapat diproses",
-            "Isi email dengan benar dan pastikan penyimpanan browser aktif.",
-            "error"
+        notifyNextPage(
+            "Login Successful!",
+            "Selamat datang di Sweetiis."
         );
 
-        return;
-    }
+        setTimeout(function(){
 
-    notify(
-        "Login Successful!",
-        "Selamat datang di Sweetiis."
-    );
+            window.location.href =
+                SweetiisCustomer.afterLoginUrl();
 
-    notifyNextPage(
-        "Login Successful!",
-        "Selamat datang di Sweetiis."
-    );
-
-    setTimeout(function(){
-
-        window.location.href =
-            SweetiisCustomer.afterLoginUrl();
-
-    }, 500);
+        }, 500);
+    });
 
 }
 
