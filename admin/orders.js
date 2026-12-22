@@ -1,7 +1,6 @@
 /* =========================================================
    SWEETIIS ADMIN - ORDERS & PAYMENTS
-   Menampilkan pesanan yang benar-benar dibuat lewat checkout
-   Customer (sweetiis-store.js). Tidak ada data contoh.
+   Menampilkan semua pesanan dari database (sweetiis-store.js).
 ========================================================= */
 
 (function () {

@@ -1,8 +1,7 @@
 /* =========================================================
    SWEETIIS ADMIN - PRODUCT MANAGEMENT
-   Data produk berasal dari katalog bersama ../products-data.js
-   (window.SweetiisCatalog), disimpan di localStorage dengan key
-   "sweetiisProducts" - sejalan dengan keranjang Customer ("cart").
+   Data produk dari database lewat ../products-data.js
+   (window.SweetiisCatalog).
 ========================================================= */
 
 (function () {
@@ -11,7 +10,7 @@
     var Catalog = window.SweetiisCatalog;
     var IMAGE_BASE = "../";   // halaman ini berada di folder admin/
     var PAGE_SIZE = 6;        // 15 produk -> 3 halaman
-    var MAX_IMAGE_SIDE = 320; // px, gambar upload diperkecil agar muat di localStorage
+    var MAX_IMAGE_SIDE = 1200; // px, gambar upload diperkecil sebelum dikirim
 
     var ICONS = {
         image: '<svg class="db-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>',
@@ -23,7 +22,7 @@
 
     /* ---------------- State ---------------- */
 
-    var products = loadProducts();
+    var products = Catalog.load();
     var state = {
         search: "",
         category: "all",
@@ -62,26 +61,15 @@
     var deleteText = $("deleteModalText");
     var toastEl = $("toast");
 
-    /* ---------------- Storage ---------------- */
+    /* ---------------- Data ---------------- */
 
-    function loadProducts() {
-        return Catalog.load();
-    }
-
-    function saveProducts(list) {
-        list = list || products;
-        // Stok dikelola halaman Manage Inventory & verifikasi pesanan.
-        // Ambil stok terbaru dari penyimpanan agar halaman ini (yang mungkin
-        // sudah lama terbuka) tidak menimpa stok dengan nilai lama.
-        var latest = {};
-        Catalog.load().forEach(function (p) { latest[p.id] = p.stock; });
-        list.forEach(function (p) {
-            if (typeof latest[p.id] === "number") p.stock = latest[p.id];
-            else if (typeof p.stock !== "number") p.stock = 0; // produk baru
-        });
-        if (Catalog.save(list)) return true;
-        showToast("Penyimpanan browser penuh. Coba gunakan gambar yang lebih kecil.");
-        return false;
+    // Setelah perubahan: tampilkan data terbaru dari server.
+    // Hasil: true jika berhasil; pesan kesalahan tampil sebagai toast.
+    function saved(result) {
+        products = Catalog.load();
+        render();
+        if (!result.ok) showToast(result.error);
+        return result.ok;
     }
 
     // Path gambar katalog relatif dari root ("images/...") -> "../images/..."
@@ -280,10 +268,10 @@
         if (action === "edit") openProductModal(product);
         if (action === "delete") openDeleteModal(product);
         if (action === "toggle") {
-            product.status = product.status === "Active" ? "Draft" : "Active";
-            saveProducts();
-            render();
-            showToast("Status “" + product.name + "” diubah menjadi " + product.status + ".");
+            var next = product.status === "Active" ? "Draft" : "Active";
+            if (saved(Catalog.update(id, { status: next }))) {
+                showToast("Status “" + product.name + "” diubah menjadi " + next + ".");
+            }
         }
     });
 
@@ -426,24 +414,11 @@
             image: formImage
         };
 
-        var backup = JSON.stringify(products);
-
-        if (editingId) {
-            var product = findProduct(editingId);
-            if (product) Object.keys(data).forEach(function (k) { product[k] = data[k]; });
-        } else {
-            data.id = "p" + Date.now();
-            products.unshift(data); // produk baru tampil paling atas
-            state.page = 1;
-        }
-
-        if (!saveProducts()) {
-            products = JSON.parse(backup); // batalkan jika gagal disimpan
-            return;
-        }
+        var result = editingId ? Catalog.update(editingId, data) : Catalog.create(data);
+        if (result.ok && !editingId) state.page = 1; // produk baru tampil paling atas
+        if (!saved(result)) return; // formulir tetap terbuka untuk diperbaiki
 
         closeModal(productModal);
-        render();
         showToast(editingId ? "Produk berhasil diperbarui." : "Produk berhasil ditambahkan.");
     });
 
@@ -457,11 +432,9 @@
 
     $("confirmDeleteBtn").addEventListener("click", function () {
         var product = findProduct(deletingId);
-        products = products.filter(function (p) { return p.id !== deletingId; });
-        saveProducts();
+        var result = Catalog.remove(deletingId);
         closeModal(deleteModal);
-        render();
-        if (product) showToast("“" + product.name + "” berhasil dihapus.");
+        if (saved(result) && product) showToast("“" + product.name + "” berhasil dihapus.");
         deletingId = null;
     });
 

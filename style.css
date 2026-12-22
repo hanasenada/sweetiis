@@ -2420,6 +2420,40 @@ button.faq-question:focus-visible{
     background:#F4F4F4;
 }
 
+/* Tinggi kolom nama & nomor HP tidak menyusut */
+.shipping-form .input-group input{
+    flex:none;
+}
+
+/* Distrik & kelurahan di checkout */
+[hidden].summary-row,
+.shipping-area[hidden]{
+    display:none;
+}
+
+.shipping-area{
+    margin-top:25px;
+}
+
+.shipping-area .input-row{
+    margin-bottom:0;
+}
+
+.shipping-area select{
+    width:100%;
+    height:55px;
+    padding:0 20px;
+
+    border:1.5px solid #BDBDBD;
+    border-radius:10px;
+
+    background:#F4F4F4;
+    color:inherit;
+
+    font:inherit;
+    font-size:16px;
+}
+
 .input-group input::placeholder,
 .address-group textarea::placeholder{
     color:#9A9A9A;
@@ -4836,5 +4870,117 @@ body{
     .checkout-container .qris-img{
         max-width:100%;
         height:auto;
+    }
+}
+
+/* ================= Dropdown Profile dan Log Out =================
+   Ganti blok lama "Dropdown Profile dan Log Out" dengan blok ini.
+   Taruh di style.css supaya berlaku di semua halaman. */
+
+.profile-dropdown{
+    position:relative;
+}
+
+/* Ikon profil sebagai tombol, tanpa segitiga bawaan <details> */
+.profile-dropdown summary{
+    display:flex;
+    align-items:center;
+    list-style:none;
+    cursor:pointer;
+}
+
+.profile-dropdown summary::-webkit-details-marker{
+    display:none;
+}
+
+.profile-dropdown summary::marker{
+    content:"";
+}
+
+.profile-dropdown summary:focus-visible{
+    outline:3px solid #8C1D2D;
+    outline-offset:3px;
+    border-radius:50%;
+}
+
+/* Kotak menu, hanya tampil saat dropdown terbuka */
+.profile-dropdown-menu{
+    position:absolute;
+    top:calc(100% + 12px);
+    right:0;
+    z-index:1000;
+
+    min-width:170px;
+    padding:8px;
+
+    display:flex;
+    flex-direction:column;
+    gap:2px;
+
+    background:#ffffff;
+    border-radius:12px;
+    box-shadow:0 8px 24px rgba(0,0,0,0.14);
+
+    animation:profile-dropdown-in 0.15s ease-out;
+}
+
+/* Segitiga kecil yang menunjuk ke ikon profil */
+.profile-dropdown-menu::before{
+    content:"";
+    position:absolute;
+    top:-6px;
+    right:13px;
+
+    width:12px;
+    height:12px;
+
+    background:#ffffff;
+    transform:rotate(45deg);
+    box-shadow:-2px -2px 4px rgba(0,0,0,0.05);
+}
+
+.profile-dropdown-menu a{
+    position:relative;
+
+    display:flex;
+    align-items:center;
+    gap:10px;
+
+    padding:10px 12px;
+    border-radius:8px;
+
+    color:#7A1F2A;
+    text-decoration:none;
+    font-size:15px;
+    font-weight:500;
+    white-space:nowrap;
+
+    transition:background 0.2s;
+}
+
+.profile-dropdown-menu a:hover,
+.profile-dropdown-menu a:focus-visible{
+    background:#F7E9EE;
+    outline:none;
+}
+
+.profile-dropdown-menu a i{
+    width:18px;
+    text-align:center;
+    font-size:16px;
+}
+
+.profile-dropdown-menu .logout-link{
+    color:#B3261E;
+}
+
+@keyframes profile-dropdown-in{
+    from{ opacity:0; transform:translateY(-6px); }
+    to{ opacity:1; transform:translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce){
+    .profile-dropdown-menu{
+        animation:none;
     }
 }

@@ -92,7 +92,7 @@
     </section>
 
 
-<!-- Login Admin (mode demo) & toast notifikasi -->
+<!-- Login Admin & toast notifikasi -->
 <script src="admin-auth.js?v=3"></script>
 <script src="toast.js?v=3"></script>
 <script src="customer-session.js"></script>
@@ -230,7 +230,7 @@ function login(){
 
             notify(
                 "Login Admin gagal",
-                "Email atau password Admin salah.",
+                SweetiisAdminAuth.lastError,
                 "error"
             );
 
@@ -240,7 +240,7 @@ function login(){
         return;
     }
 
-    // ---- Login Customer (akun demo, lihat customer-account.js) ----
+    // ---- Login Customer (lihat customer-account.js) ----
     let account =
         SweetiisAccount.verify(email, password);
 
@@ -248,7 +248,7 @@ function login(){
 
         notify(
             "Login gagal",
-            "Email atau password salah. Belum punya akun? Daftar terlebih dahulu.",
+            SweetiisAccount.lastError,
             "error"
         );
 
@@ -261,7 +261,7 @@ function login(){
 
         notify(
             "Login tidak dapat diproses",
-            "Isi email dengan benar dan pastikan penyimpanan browser aktif.",
+            "Pastikan cookie dan penyimpanan browser aktif.",
             "error"
         );
 

@@ -1,10 +1,9 @@
 /* =========================================================
    SWEETIIS ADMIN - DETAIL PESANAN
    order-detail.html?id=<ID pesanan>
-   Verifikasi / tolak bukti pembayaran (foto di payment-proof-store.js)
-   dan bukti penerimaan (foto di receipt-store.js), ubah status,
-   riwayat status.
-   Logika stok & status ada di sweetiis-store.js.
+   Verifikasi / tolak bukti pembayaran dan bukti penerimaan, ubah
+   status, riwayat status. Aturan stok & status ditegakkan server
+   (backend/src/orders.js).
 ========================================================= */
 
 (function () {
@@ -220,7 +219,7 @@
 
     var photoUrls = []; // URL foto dari tampilan sebelumnya, dilepas saat dirender ulang
 
-    // Foto bukti pembayaran dan bukti penerimaan dari dua penyimpanan terpisah
+    // Foto bukti pembayaran dan bukti penerimaan dari server
     function loadPhotos() {
         photoUrls.forEach(function (u) { URL.revokeObjectURL(u); });
         photoUrls = [];
@@ -241,10 +240,10 @@
     function loadPhoto(photos, key, kind, id, onShown, title, caption) {
         var img = document.querySelector("[data-" + kind + '="' + id + '"]');
         var state = document.querySelector("[data-" + kind + '-state="' + id + '"]');
-        if (!photos) { state.textContent = "Penyimpanan foto gagal dimuat."; return; }
+        if (!photos) { state.textContent = "Sistem foto gagal dimuat. Muat ulang halaman."; return; }
         photos.load(key).then(function (blob) {
             if (!document.body.contains(img)) return; // sudah dirender ulang
-            if (!blob) { state.textContent = "Foto tidak ditemukan di browser ini."; return; }
+            if (!blob) { state.textContent = "Foto tidak ditemukan di server."; return; }
             img.onload = function () {
                 state.hidden = true;
                 onShown();
@@ -254,7 +253,7 @@
             img.hidden = false;
             img.addEventListener("click", function () { showProof(title, img.src, caption); });
         }).catch(function () {
-            state.textContent = "Foto gagal dimuat dari penyimpanan browser.";
+            state.textContent = "Foto gagal dimuat dari server.";
         });
     }
 
@@ -360,7 +359,7 @@
             var next = $("nextStatus").value;
             if (next === "Cancelled" && !confirm("Batalkan pesanan " + order.id + "?" +
                 (order.stock.deducted ? " Stok akan dikembalikan." : ""))) return;
-            var result = Store.updateStatus(order.id, next, null, $("statusNote").value);
+            var result = Store.updateStatus(order.id, next, $("statusNote").value);
             after(result, "Status diperbarui", order.id + ": " + Store.ORDER_STATUS[next]);
         });
     }

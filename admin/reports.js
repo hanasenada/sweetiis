@@ -1,7 +1,6 @@
 /* =========================================================
    SWEETIIS ADMIN - REPORTS
-   Laporan dari data yang tersimpan (sweetiisOrders,
-   sweetiisStockMutations, katalog produk). Tanpa data contoh.
+   Laporan dari database: pesanan, mutasi stok, dan produk.
 ========================================================= */
 
 (function () {
