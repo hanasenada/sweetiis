@@ -4,23 +4,19 @@
    Customer memilih QRIS / Transfer Bank, membayar di luar website,
    lalu mengunggah foto bukti pembayaran. Saat "Kirim Bukti
    Pembayaran" ditekan, cart.html memanggil
-   SweetiisCheckout.submitOrder(method, photo):
-     1. validasi nama & No. HP (customer-account.js)
-     2. checkOrderStock() - stok cukup? (stok TIDAK dikurangi)
-     3. simpan foto ke IndexedDB (payment-proof-store.js)
-     4. createOrder()     - pesanan Waiting Payment, pembayaran Pending
-   Stok baru berkurang saat Admin menyetujui pembayaran
-   (verifyPayment di sweetiis-store.js, sekali saja).
+   SweetiisCheckout.submitOrder(method, photo): isian dan stok
+   diperiksa, lalu pesanan dan foto dikirim bersama ke server
+   (POST /api/orders). Server memeriksa ulang semuanya, memakai harga
+   dari database, dan membuat pesanan Waiting Payment + pembayaran
+   Pending. Stok baru berkurang saat Admin menyetujui pembayaran.
 
-   Mode demo: QRIS dan nomor rekening di cart.html hanya contoh,
-   tidak ada transaksi uang sungguhan dan tidak ada layanan
-   pembayaran eksternal.
+   QRIS dan nomor rekening di cart.html hanya contoh, tidak ada
+   transaksi uang sungguhan dan tidak ada layanan pembayaran eksternal.
 
    Hanya untuk Customer yang sudah login (customer-session.js).
 
    Wajib dimuat SETELAH products-data.js, sweetiis-store.js,
-   customer-session.js, customer-account.js, receipt-store.js,
-   dan payment-proof-store.js.
+   customer-session.js, customer-account.js, dan shipping-area.js.
 ========================================================= */
 
 (function (global) {
@@ -42,10 +38,10 @@
 
     function fail(error) { return { ok: false, error: error }; }
 
-    // Pemeriksaan sebelum foto disimpan. Hasil: { ok, items } / { ok: false, error }
+    // Pemeriksaan sebelum pesanan dikirim. Hasil: { ok, items } / { ok: false, error }
     function check(method, photo) {
         var Store = global.SweetiisStore;
-        if (!Store || !global.SweetiisPaymentProofs) return fail("Sistem pesanan gagal dimuat. Muat ulang halaman.");
+        if (!Store) return fail("Sistem pesanan gagal dimuat. Muat ulang halaman.");
 
         var Customer = global.SweetiisCustomer;
         if (!Customer || !Customer.isLoggedIn()) return fail("Silakan login sebagai Customer terlebih dahulu.");
@@ -84,28 +80,17 @@
         var checked = check(method, photo);
         if (!checked.ok) return Promise.resolve(checked);
 
-        var Store = global.SweetiisStore;
-        var Proofs = global.SweetiisPaymentProofs;
-
-        return Proofs.save(photo).then(function (key) {
-            var created = Store.createOrder({
-                customer: {
-                    name: value("fullName"),
-                    email: global.SweetiisCustomer.currentEmail(), // pemilik pesanan
-                    phone: value("phoneNumber"),
-                    address: value("address")
-                },
-                items: checked.items,
-                method: method,
-                paymentProof: { key: key, name: photo.name, type: photo.type, size: photo.size }
-            });
-            if (created.ok) return created;
-            // Pesanan gagal dibuat: jangan tinggalkan foto tanpa pesanan
-            return Proofs.remove(key).then(null, function () { /* abaikan */ })
-                .then(function () { return created; });
-        }, function () {
-            return fail("Foto gagal disimpan di browser ini. Periksa ruang penyimpanan, lalu coba lagi.");
-        });
+        var rate = global.SweetiisShipping.rate();
+        return global.SweetiisStore.createOrder({
+            name: value("fullName"),
+            phone: value("phoneNumber"),
+            address: value("address"),
+            method: method,
+            items: checked.items.map(function (i) { return { productId: i.productId, qty: Number(i.qty) }; }),
+            rateId: rate ? rate.id : null,
+            // Total yang dilihat Customer; ditolak server jika harga atau ongkir berubah
+            total: checked.items.reduce(function (sum, i) { return sum + i.price * i.qty; }, global.SweetiisShipping.fee())
+        }, photo);
     }
 
     global.SweetiisCheckout = { submitOrder: submitOrder };

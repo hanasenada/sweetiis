@@ -1,56 +1,42 @@
 /* =========================================================
-   SWEETIIS - DATA STOK & PESANAN (FRONTEND, LOCALSTORAGE)
+   SWEETIIS - DATA STOK & PESANAN
 
-   PENTING: ini BUKAN koneksi ke PostgreSQL. Website belum memiliki
-   backend, sehingga data disimpan di localStorage browser dengan
-   struktur yang meniru tabel database agar mudah dipindahkan:
-
-     sweetiisProducts        -> produk (field "stock" = produk.stok)
-                                dikelola oleh products-data.js
-     sweetiisStockMutations  -> mutasi_stok
-     sweetiisOrders          -> pesanan + detail_pesanan + pembayaran
-                                + pengiriman + riwayat_status_pesanan
-                                + pembayaran (order.payments; fotonya di
-                                IndexedDB, lihat payment-proof-store.js)
-                                + bukti_penerimaan (order.receipts; fotonya
-                                di IndexedDB, lihat receipt-store.js)
+   Data dibaca dari dan diubah lewat backend (PostgreSQL). File ini
+   hanya memuat label, aturan tampilan (tombol mana yang boleh muncul),
+   dan ringkasan angka. Semua aturan di bawah ditegakkan oleh server
+   (backend/src/orders.js dan catalog.js).
 
    Status mengikuti CHECK constraint di database/02_create_tables.sql:
      pesanan.status_pesanan      : Waiting Payment, Processing, Shipped,
                                    Completed, Cancelled
      pembayaran.status_pembayaran: Pending, Verified, Rejected
      pengiriman.status_pengiriman: Preparing, Shipped, Delivered
-     mutasi_stok.jenis_mutasi    : Masuk, Keluar
-     bukti_penerimaan.status_verifikasi (06_migration_v2.sql):
-                                   Pending, Approved, Rejected
+     bukti_penerimaan.status_verifikasi: Pending, Approved, Rejected
 
-   Aturan bukti pembayaran (berbeda dari bukti penerimaan barang):
+   Aturan bukti pembayaran:
    - Customer mengunggah foto bukti saat checkout; pesanan dibuat
      dengan status Waiting Payment dan pembayaran Pending.
    - Setiap bukti yang dikirim = satu baris di order.payments (tabel
      pembayaran). Bukti lama tidak pernah dihapus atau ditimpa.
    - Bukti baru hanya boleh dikirim jika bukti terakhir Rejected.
-   - order.payment = ringkasan pembayaran terbaru (untuk badge,
-     filter, dan laporan).
+   - order.payment = ringkasan pembayaran terbaru.
    - Admin menyetujui -> Verified, pesanan Processing, stok berkurang.
      Admin menolak -> Rejected (alasan wajib), pesanan tetap
      Waiting Payment.
 
    Aturan stok:
    - Pesanan baru TIDAK mengurangi stok.
-   - Stok berkurang saat Admin memverifikasi pembayaran (sekali saja,
-     ditandai order.stock.deducted).
    - Verifikasi ditolak jika stok tidak cukup (stok tidak pernah negatif).
-   - Pesanan terverifikasi yang dibatalkan -> stok dikembalikan
-     (mutasi Masuk, ditandai order.stock.returned).
+   - Pesanan terverifikasi yang dibatalkan -> stok dikembalikan.
 
    Aturan bukti penerimaan barang:
-   - Dikirim oleh Customer pemilik pesanan (order.customer.email) dan
-     hanya saat pesanan Shipped.
-   - Paling banyak satu bukti Pending/Approved per pesanan; bukti
-     Rejected tetap disimpan sebagai riwayat.
-   - Pesanan menjadi Completed HANYA lewat approveReceipt(), yaitu saat
-     Admin menyetujui bukti. updateStatus() tidak dapat melakukannya.
+   - Dikirim oleh Customer pemilik pesanan, hanya saat Shipped.
+   - Paling banyak satu bukti Pending/Approved per pesanan.
+   - Pesanan menjadi Completed HANYA saat Admin menyetujui bukti.
+
+   Fungsi yang mengubah data mengembalikan { ok, error, order }.
+   Yang mengirim foto (createOrder, submitPayment, addReceipt)
+   mengembalikan Promise berisi hasil yang sama.
 
    Wajib dimuat SETELAH products-data.js.
 ========================================================= */
@@ -61,10 +47,12 @@
     var Catalog = global.SweetiisCatalog;
     if (!Catalog) return;
 
-    var ORDERS_KEY = "sweetiisOrders";
-    var MUTATIONS_KEY = "sweetiisStockMutations";
+    var Api = global.SweetiisApi;
+    // Penanda perubahan untuk tab lain; datanya sendiri ada di server
+    var ORDERS_KEY = "sweetiisSync:orders";
+    var MUTATIONS_KEY = "sweetiisSync:mutations";
+    var IS_ADMIN_PAGE = /\/admin(\/[^/]*|-profile\.html)$/.test(location.pathname);
     var LOW_STOCK_THRESHOLD = 5; // stok <= 5 dianggap "Stok Menipis"
-    var ADMIN_NAME = "Hana";      // Admin Manager (akun Admin demo)
 
     var ORDER_STATUS = {
         "Waiting Payment": "Menunggu Pembayaran",
@@ -100,60 +88,18 @@
         "Cancelled": []
     };
 
-    /* ---------------- Penyimpanan ---------------- */
+    function ok() { return { ok: true }; }
+    function fail(error) { return { ok: false, error: error }; }
 
-    function readList(key) {
-        try {
-            var list = JSON.parse(localStorage.getItem(key));
-            return Array.isArray(list) ? list : [];
-        } catch (e) {
-            return [];
-        }
-    }
-
-    function writeList(key, list) {
-        try {
-            localStorage.setItem(key, JSON.stringify(list));
-            return true;
-        } catch (e) {
-            return false; // mis. penyimpanan penuh
-        }
-    }
-
-    // Transaksi sederhana: jika salah satu penyimpanan gagal, semua
-    // key dikembalikan ke kondisi sebelum transaksi.
-    function transaction(work) {
-        var keys = [Catalog.STORAGE_KEY, MUTATIONS_KEY, ORDERS_KEY];
-        var snapshot = keys.map(function (k) { return localStorage.getItem(k); });
-        var result;
-        try {
-            result = work();
-        } catch (e) {
-            result = fail("Terjadi kesalahan: " + e.message);
-        }
-        if (!result || !result.ok) {
-            keys.forEach(function (k, i) {
-                try {
-                    if (snapshot[i] === null) localStorage.removeItem(k);
-                    else localStorage.setItem(k, snapshot[i]);
-                } catch (e) { /* abaikan */ }
-            });
-        }
+    // Setelah pesanan atau stok berubah, semua data dibaca ulang
+    function finish(result) {
+        if (result.ok) Api.changed([ORDERS_KEY, MUTATIONS_KEY, Catalog.STORAGE_KEY]);
+        else Api.clear();
         return result;
     }
 
-    function ok(data) { var r = { ok: true }; if (data) for (var k in data) r[k] = data[k]; return r; }
-    function fail(error) { return { ok: false, error: error }; }
-
-    function nowISO() { return new Date().toISOString(); }
-
-    function makeId(prefix) {
-        return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    }
-
-    function toInt(value) {
-        var n = Number(value);
-        return isFinite(n) ? Math.floor(n) : NaN;
+    function orderAction(id, action, body) {
+        return finish(Api.request("POST", "/admin/orders/" + encodeURIComponent(id) + action, body || {}));
     }
 
     /* ---------------- Stok ---------------- */
@@ -170,118 +116,38 @@
     }
 
     function listMutations() {
-        return readList(MUTATIONS_KEY);
-    }
-
-    // changes: [{ productId, type: "Masuk"|"Keluar", qty }]
-    // meta   : { note, admin, orderId }
-    // Dipanggil di dalam transaction().
-    function applyMutations(changes, meta) {
-        var products = Catalog.load();
-        var mutations = listMutations();
-        var at = nowISO();
-        var created = [];
-
-        for (var i = 0; i < changes.length; i++) {
-            var c = changes[i];
-            var qty = toInt(c.qty);
-            if (c.type !== "Masuk" && c.type !== "Keluar") return fail("Jenis mutasi tidak dikenal.");
-            if (!(qty > 0)) return fail("Jumlah mutasi harus berupa angka lebih dari 0.");
-
-            var product = null;
-            for (var j = 0; j < products.length; j++) {
-                if (products[j].id === c.productId) { product = products[j]; break; }
-            }
-            if (!product) return fail("Produk tidak ditemukan di katalog.");
-
-            var before = stockOf(product);
-            var after = c.type === "Masuk" ? before + qty : before - qty;
-            if (after < 0) {
-                return fail("Stok " + product.name + " tidak mencukupi (tersedia " + before +
-                            ", diminta " + qty + ").");
-            }
-            product.stock = after;
-
-            var mutation = {
-                id: makeId("MUT-"),
-                productId: product.id,
-                productName: product.name,
-                type: c.type,
-                qty: qty,
-                stockBefore: before,
-                stockAfter: after,
-                note: String(meta.note || "").trim(),
-                admin: meta.admin || ADMIN_NAME,
-                orderId: meta.orderId || null,
-                createdAt: at
-            };
-            mutations.push(mutation);
-            created.push(mutation);
-        }
-
-        if (!Catalog.save(products)) return fail("Stok gagal disimpan (penyimpanan browser penuh?).");
-        if (!writeList(MUTATIONS_KEY, mutations)) return fail("Riwayat mutasi gagal disimpan.");
-        return ok({ mutations: created });
+        return Api.cached("/admin/stock-mutations").mutations || [];
     }
 
     // Mutasi manual dari halaman Inventory
     function recordMutation(input) {
-        var note = String(input.note || "").trim();
-        if (!note) return fail("Keterangan wajib diisi.");
-        return transaction(function () {
-            return applyMutations(
-                [{ productId: input.productId, type: input.type, qty: input.qty }],
-                { note: note, admin: input.admin }
-            );
-        });
+        return finish(Api.request("POST", "/admin/stock-mutations", input));
     }
 
-    // Pemeriksaan konsistensi: stok sekarang = stok awal + Masuk - Keluar.
-    // Stok awal produk bawaan = nilai PostgreSQL yang telah diverifikasi.
+    // Pemeriksaan konsistensi: stok sekarang = jumlah semua mutasi
+    // (stok awal juga tercatat sebagai mutasi Masuk).
     function auditStock() {
-        var products = Catalog.load();
-        var source = Catalog.stockSource ? Catalog.stockSource() : { value: 0 };
-        var defaults = {};
-        Catalog.defaults().forEach(function (d) { defaults[d.id] = true; });
         var totals = {};
         listMutations().forEach(function (m) {
-            var t = totals[m.productId] || (totals[m.productId] = 0);
-            totals[m.productId] = t + (m.type === "Masuk" ? m.qty : -m.qty);
+            totals[m.productId] = (totals[m.productId] || 0) + (m.type === "Masuk" ? m.qty : -m.qty);
         });
-        var issues = [];
-        products.forEach(function (p) {
-            var opening = defaults[p.id] ? source.value : 0;
-            var expected = opening + (totals[p.id] || 0);
-            if (stockOf(p) !== expected) {
-                issues.push({ productId: p.id, name: p.name, stock: stockOf(p), expected: expected });
-            }
+        return Catalog.load().filter(function (p) {
+            return stockOf(p) !== (totals[p.id] || 0);
+        }).map(function (p) {
+            return { productId: p.id, name: p.name, stock: stockOf(p), expected: totals[p.id] || 0 };
         });
-        return issues;
     }
 
     /* ---------------- Pesanan ---------------- */
 
+    // Halaman Admin: semua pesanan. Halaman Customer: pesanan miliknya
+    // sendiri (dipilih server dari sesi login). Terbaru di atas.
     function listOrders() {
-        return readList(ORDERS_KEY).sort(function (a, b) {
-            return String(b.createdAt).localeCompare(String(a.createdAt));
-        });
-    }
-
-    function findOrder(list, id) {
-        for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
-        return null;
+        return Api.cached(IS_ADMIN_PAGE ? "/admin/orders" : "/orders").orders || [];
     }
 
     function getOrder(id) {
-        return findOrder(readList(ORDERS_KEY), id);
-    }
-
-    function addHistory(order, from, to, by, note) {
-        order.history.push({ at: nowISO(), from: from || null, to: to, by: by, note: note || "" });
-    }
-
-    function randomOrderId() {
-        return "#UMKM-" + Math.floor(100000 + Math.random() * 900000);
+        return listOrders().filter(function (o) { return o.id === id; })[0] || null;
     }
 
     /* ---------------- Bukti pembayaran ---------------- */
@@ -293,52 +159,6 @@
     function latestPayment(order) {
         var list = paymentsOf(order);
         return list.length ? list[list.length - 1] : null;
-    }
-
-    // photo: { key (kunci foto di payment-proof-store.js), name, type, size }
-    function newPayment(method, amount, photo) {
-        return {
-            id: makeId("PAY-"),
-            method: method,
-            amount: amount,
-            imageKey: photo.key,
-            fileName: String(photo.name || ""),
-            fileType: String(photo.type || ""),
-            fileSize: Number(photo.size) || 0,
-            submittedAt: nowISO(),
-            status: "Pending",
-            verifiedAt: null,
-            verifiedBy: null,
-            rejectedAt: null,
-            rejectedBy: null,
-            rejectReason: ""
-        };
-    }
-
-    function paymentInputError(method, photo) {
-        if (PAYMENT_METHODS.indexOf(method) === -1) return "Pilih metode pembayaran QRIS atau Transfer Bank.";
-        if (!photo || !photo.key) return "Foto bukti pembayaran belum tersimpan.";
-        return "";
-    }
-
-    // order.payment mengikuti bukti pembayaran terbaru
-    function syncPayment(order) {
-        var p = latestPayment(order);
-        if (!p) return;
-        order.payment = {
-            paymentId: p.id,
-            method: p.method,
-            amount: p.amount,
-            proof: null,
-            proofName: p.fileName,
-            status: p.status,
-            submittedAt: p.submittedAt,
-            verifiedAt: p.verifiedAt,
-            verifiedBy: p.verifiedBy,
-            rejectedAt: p.rejectedAt,
-            rejectedBy: p.rejectedBy,
-            rejectReason: p.rejectReason
-        };
     }
 
     // Boleh mengirim bukti pembayaran (baru / ulang) untuk pesanan ini?
@@ -354,105 +174,15 @@
         return ok();
     }
 
-    // Kirim ulang bukti setelah bukti sebelumnya ditolak
-    function submitPayment(id, email, method, photo) {
-        return transaction(function () {
-            var order = getOrder(id);
-            var allowed = checkPayment(order, email);
-            if (!allowed.ok) return allowed;
-            var invalid = paymentInputError(method, photo);
-            if (invalid) return fail(invalid);
-
-            var payment = newPayment(method, order.total, photo);
-            order.payments = paymentsOf(order).concat(payment);
-            syncPayment(order);
-            addHistory(order, order.status, order.status, "Customer",
-                       "Bukti pembayaran baru dikirim (" + method + "); menunggu verifikasi Admin.");
-            if (!saveOrder(order)) return fail("Bukti pembayaran gagal disimpan (penyimpanan browser penuh?).");
-            return ok({ order: order, payment: payment });
-        });
+    // photo: hasil SweetiisPaymentProofs.read()
+    function submitPayment(id, method, photo) {
+        return Api.upload("/orders/" + encodeURIComponent(id) + "/payments", { method: method }, photo).then(finish);
     }
 
-    // Dipanggil oleh checkout-order.js saat Customer mengirim bukti pembayaran di cart.html
-    // input: { id, customer:{name,email,phone,address}, items:[{productId,name,price,qty,image}],
-    //          method, paymentProof: { key, name, type, size } }
-    // customer.email = email sesi Customer, penanda pemilik pesanan.
-    // Tanpa paymentProof (data lama/uji) pesanan dibuat tanpa baris pembayaran.
-    function createOrder(input) {
-        var items = (input.items || []).filter(function (i) { return i && Number(i.qty) > 0; })
-            .map(function (i) {
-                var price = Number(i.price) || 0, qty = toInt(i.qty);
-                return {
-                    productId: i.productId || null,
-                    name: String(i.name || ""),
-                    price: price,
-                    qty: qty,
-                    subtotal: price * qty,
-                    image: i.image || ""
-                };
-            });
-        if (items.length === 0) return fail("Keranjang kosong.");
-
-        var orders = readList(ORDERS_KEY);
-        var id = input.id || randomOrderId();
-        while (findOrder(orders, id)) id = randomOrderId(); // ID unik
-
-        var subtotal = items.reduce(function (s, i) { return s + i.subtotal; }, 0);
-        var shippingFee = 0; // checkout saat ini tidak memakai ongkir
-        var at = nowISO();
-        var customer = input.customer || {};
-        var order = {
-            id: id,
-            createdAt: at,
-            customer: {
-                name: String(customer.name || "").trim(),
-                email: normalizeEmail(customer.email),
-                phone: String(customer.phone || "").trim(),
-                address: String(customer.address || "").trim()
-            },
-            items: items,
-            subtotal: subtotal,
-            shippingFee: shippingFee,
-            total: subtotal + shippingFee,
-            status: "Waiting Payment",
-            payment: {
-                method: input.method || "",
-                amount: subtotal + shippingFee,
-                proof: input.proof || null,
-                proofName: input.proofName || "",
-                status: "Pending",
-                submittedAt: at,
-                verifiedAt: null,
-                verifiedBy: null,
-                rejectedAt: null,
-                rejectedBy: null,
-                rejectReason: ""
-            },
-            payments: [],
-            shipping: { address: String(customer.address || "").trim(), status: "Preparing", shippedAt: null, deliveredAt: null },
-            stock: { deducted: false, deductedAt: null, returned: false, returnedAt: null },
-            history: []
-        };
-        if (input.paymentProof) {
-            var invalid = paymentInputError(order.payment.method, input.paymentProof);
-            if (invalid) return fail(invalid);
-            order.payments.push(newPayment(order.payment.method, order.total, input.paymentProof));
-            syncPayment(order);
-        }
-        addHistory(order, null, "Waiting Payment", "Customer",
-                   "Pesanan dibuat (" + order.payment.method + ")" +
-                   (order.payments.length ? "; bukti pembayaran dikirim, menunggu verifikasi Admin." : "."));
-        orders.push(order);
-        if (!writeList(ORDERS_KEY, orders)) return fail("Pesanan gagal disimpan (penyimpanan browser penuh?).");
-        return ok({ order: order });
-    }
-
-    function saveOrder(order) {
-        var orders = readList(ORDERS_KEY);
-        for (var i = 0; i < orders.length; i++) {
-            if (orders[i].id === order.id) { orders[i] = order; return writeList(ORDERS_KEY, orders); }
-        }
-        return false;
+    // Dipanggil oleh checkout-order.js.
+    // data: { name, phone, address, method, items: [{ productId, qty }], total }
+    function createOrder(data, photo) {
+        return Api.upload("/orders", { data: JSON.stringify(data) }, photo).then(finish);
     }
 
     // Jumlah per produk dalam satu pesanan
@@ -484,113 +214,22 @@
         return problems;
     }
 
-    function verifyPayment(id, admin) {
-        admin = admin || ADMIN_NAME;
-        return transaction(function () {
-            var order = getOrder(id);
-            if (!order) return fail("Pesanan tidak ditemukan.");
-            if (order.status === "Cancelled") return fail("Pesanan sudah dibatalkan.");
-            if (order.payment.status === "Verified" || order.stock.deducted) {
-                return fail("Pembayaran pesanan ini sudah diverifikasi sebelumnya; stok tidak dikurangi lagi.");
-            }
-            if (order.payment.status !== "Pending") return fail("Tidak ada pembayaran yang menunggu verifikasi.");
-            var payment = latestPayment(order);
-            if (!payment && !order.payment.proof) return fail("Belum ada bukti pembayaran untuk diverifikasi.");
-
-            var problems = checkOrderStock(order);
-            if (problems.length) {
-                return fail("Stok tidak mencukupi, verifikasi dibatalkan: " + problems.join("; ") + ".");
-            }
-
-            var map = qtyByProduct(order);
-            var changes = Object.keys(map).map(function (pid) { return { productId: pid, type: "Keluar", qty: map[pid] }; });
-            var res = applyMutations(changes, { note: "Penjualan - pesanan " + order.id, admin: admin, orderId: order.id });
-            if (!res.ok) return res;
-
-            var at = nowISO();
-            order.payment.status = "Verified";
-            order.payment.verifiedAt = at;
-            order.payment.verifiedBy = admin;
-            if (payment) {
-                payment.status = "Verified";
-                payment.verifiedAt = at;
-                payment.verifiedBy = admin;
-                syncPayment(order);
-            }
-            order.stock.deducted = true;
-            order.stock.deductedAt = at;
-            var from = order.status;
-            order.status = "Processing";
-            addHistory(order, from, "Processing", admin, "Pembayaran diverifikasi; stok dikurangi.");
-            if (!saveOrder(order)) return fail("Pesanan gagal disimpan.");
-            return ok({ order: order });
-        });
+    // Bukti yang sedang dilihat Admin; server menolak jika sudah ada yang baru
+    function reviewedPayment(id) {
+        var payment = latestPayment(getOrder(id));
+        return payment ? payment.id : "";
     }
 
-    function rejectPayment(id, reason, admin) {
-        admin = admin || ADMIN_NAME;
-        reason = String(reason || "").trim();
-        if (!reason) return fail("Alasan penolakan wajib diisi.");
-        return transaction(function () {
-            var order = getOrder(id);
-            if (!order) return fail("Pesanan tidak ditemukan.");
-            if (order.payment.status !== "Pending") return fail("Tidak ada pembayaran yang menunggu verifikasi.");
-            var payment = latestPayment(order);
-            var target = payment || order.payment; // data lama tanpa order.payments
-            target.status = "Rejected";
-            target.rejectedAt = nowISO();
-            target.rejectedBy = admin;
-            target.rejectReason = reason;
-            syncPayment(order);
-            addHistory(order, order.status, order.status, admin, "Pembayaran ditolak: " + reason);
-            if (!saveOrder(order)) return fail("Pesanan gagal disimpan.");
-            return ok({ order: order });
-        });
+    function verifyPayment(id) {
+        return orderAction(id, "/payment/verify", { paymentId: reviewedPayment(id) });
     }
 
-    function updateStatus(id, newStatus, admin, note) {
-        admin = admin || ADMIN_NAME;
-        return transaction(function () {
-            var order = getOrder(id);
-            if (!order) return fail("Pesanan tidak ditemukan.");
-            if (newStatus === "Completed") {
-                return fail("Pesanan hanya dapat selesai setelah Admin menyetujui bukti penerimaan dari Customer.");
-            }
-            var allowed = NEXT_STATUS[order.status] || [];
-            if (allowed.indexOf(newStatus) === -1) {
-                return fail("Status " + (ORDER_STATUS[order.status] || order.status) + " tidak dapat diubah menjadi " +
-                            (ORDER_STATUS[newStatus] || newStatus) + ".");
-            }
-            var at = nowISO();
-            var extra = note ? String(note).trim() : "";
+    function rejectPayment(id, reason) {
+        return orderAction(id, "/payment/reject", { paymentId: reviewedPayment(id), reason: reason });
+    }
 
-            if (newStatus === "Cancelled" && order.stock.deducted && !order.stock.returned) {
-                var map = qtyByProduct(order);
-                var products = Catalog.load();
-                var changes = [], missing = [];
-                Object.keys(map).forEach(function (pid) {
-                    var exists = products.some(function (p) { return p.id === pid; });
-                    if (exists) changes.push({ productId: pid, type: "Masuk", qty: map[pid] });
-                    else missing.push(pid);
-                });
-                if (changes.length) {
-                    var res = applyMutations(changes, { note: "Pengembalian stok - pesanan " + order.id + " dibatalkan", admin: admin, orderId: order.id });
-                    if (!res.ok) return res;
-                }
-                order.stock.returned = true;
-                order.stock.returnedAt = at;
-                extra = (extra ? extra + " " : "") + "Stok dikembalikan." +
-                        (missing.length ? " (Produk yang sudah dihapus dari katalog tidak dikembalikan.)" : "");
-            }
-
-            if (newStatus === "Shipped") { order.shipping.status = "Shipped"; order.shipping.shippedAt = at; }
-
-            var from = order.status;
-            order.status = newStatus;
-            addHistory(order, from, newStatus, admin, extra);
-            if (!saveOrder(order)) return fail("Pesanan gagal disimpan.");
-            return ok({ order: order });
-        });
+    function updateStatus(id, newStatus, note) {
+        return orderAction(id, "/status", { status: newStatus, note: note });
     }
 
     /* ---------------- Bukti penerimaan barang ---------------- */
@@ -599,7 +238,6 @@
         return String(email || "").trim().toLowerCase();
     }
 
-    // Pesanan lama tanpa email tidak punya pemilik yang dapat dipastikan
     function isOwner(order, email) {
         email = normalizeEmail(email);
         return email !== "" && normalizeEmail(order.customer && order.customer.email) === email;
@@ -641,73 +279,18 @@
         return ok();
     }
 
-    // photo: { key (kunci foto di receipt-store.js), name, type, size }
-    function addReceipt(id, email, photo) {
-        return transaction(function () {
-            var order = getOrder(id);
-            var allowed = checkReceipt(order, email);
-            if (!allowed.ok) return allowed;
-            if (!photo || !photo.key) return fail("Foto bukti penerimaan belum tersimpan.");
-
-            var receipt = {
-                id: makeId("BKT-"),
-                imageKey: photo.key,
-                fileName: String(photo.name || ""),
-                fileType: String(photo.type || ""),
-                fileSize: Number(photo.size) || 0,
-                uploadedAt: nowISO(),
-                status: "Pending",
-                verifiedAt: null,
-                verifiedBy: null,
-                rejectReason: ""
-            };
-            order.receipts = receiptsOf(order).concat(receipt);
-            addHistory(order, order.status, order.status, "Customer",
-                       "Bukti penerimaan dikirim; menunggu verifikasi Admin.");
-            if (!saveOrder(order)) return fail("Bukti gagal disimpan (penyimpanan browser penuh?).");
-            return ok({ order: order, receipt: receipt });
-        });
+    // photo: hasil SweetiisReceipts.read()
+    function addReceipt(id, photo) {
+        return Api.upload("/orders/" + encodeURIComponent(id) + "/receipts", {}, photo).then(finish);
     }
 
-    // Menyetujui / menolak bukti yang masih Pending
-    function reviewReceipt(id, receiptId, status, reason, admin) {
-        admin = admin || ADMIN_NAME;
-        reason = String(reason || "").trim();
-        return transaction(function () {
-            var order = getOrder(id);
-            if (!order) return fail("Pesanan tidak ditemukan.");
-            var receipt = receiptsOf(order).filter(function (r) { return r.id === receiptId; })[0];
-            if (!receipt) return fail("Bukti penerimaan tidak ditemukan.");
-            if (receipt.status !== "Pending") return fail("Bukti penerimaan ini sudah diverifikasi sebelumnya.");
-            if (order.status !== "Shipped") return fail("Pesanan ini tidak sedang dikirim.");
-
-            var at = nowISO();
-            receipt.status = status;
-            receipt.verifiedAt = at;
-            receipt.verifiedBy = admin;
-            if (status === "Approved") {
-                order.shipping.status = "Delivered";
-                order.shipping.deliveredAt = at;
-                if (!order.shipping.shippedAt) order.shipping.shippedAt = at;
-                order.status = "Completed";
-                addHistory(order, "Shipped", "Completed", admin, "Bukti penerimaan disetujui; pesanan selesai.");
-            } else {
-                receipt.rejectReason = reason;
-                addHistory(order, order.status, order.status, admin,
-                           "Bukti penerimaan ditolak" + (reason ? ": " + reason : "."));
-            }
-            if (!saveOrder(order)) return fail("Pesanan gagal disimpan.");
-            return ok({ order: order, receipt: receipt });
-        });
-    }
-
-    function approveReceipt(id, receiptId, admin) {
-        return reviewReceipt(id, receiptId, "Approved", "", admin);
+    function approveReceipt(id, receiptId) {
+        return orderAction(id, "/receipts/" + receiptId + "/approve");
     }
 
     // reason opsional, sesuai kolom alasan_penolakan yang boleh kosong
-    function rejectReceipt(id, receiptId, reason, admin) {
-        return reviewReceipt(id, receiptId, "Rejected", reason, admin);
+    function rejectReceipt(id, receiptId, reason) {
+        return orderAction(id, "/receipts/" + receiptId + "/reject", { reason: reason });
     }
 
     /* ---------------- Ringkasan untuk Dashboard & Reports ---------------- */
@@ -753,7 +336,6 @@
         ORDERS_KEY: ORDERS_KEY,
         MUTATIONS_KEY: MUTATIONS_KEY,
         LOW_STOCK_THRESHOLD: LOW_STOCK_THRESHOLD,
-        ADMIN_NAME: ADMIN_NAME,
         ORDER_STATUS: ORDER_STATUS,
         PAYMENT_STATUS: PAYMENT_STATUS,
         SHIPPING_STATUS: SHIPPING_STATUS,
@@ -788,4 +370,30 @@
         isRevenue: isRevenue,
         summarize: summarize
     };
+
+    /* ---------------- Pembaruan otomatis (Admin) ---------------- */
+
+    // Pesanan dari perangkat lain: periksa penanda versi setiap 20 detik dan
+    // render ulang hanya jika ada perubahan. Ditunda selama Admin mengisi
+    // formulir agar isiannya tidak hilang.
+    if (IS_ADMIN_PAGE) {
+        var version = null; // penanda saat halaman ini terakhir dirender
+        var checkVersion = function () {
+            if (document.hidden) return;
+            fetch("/api/admin/version").then(function (response) {
+                return response.ok ? response.json() : null;
+            }).then(function (data) {
+                if (!data || data.version === version) return;
+                if (version === null) { version = data.version; return; }
+                if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) ||
+                    document.querySelector(".pr-modal:not([hidden])")) return;
+                version = data.version;
+                [ORDERS_KEY, Catalog.STORAGE_KEY].forEach(function (key) {
+                    global.dispatchEvent(new StorageEvent("storage", { key: key }));
+                });
+            }).catch(function () { /* coba lagi pada putaran berikutnya */ });
+        };
+        checkVersion();
+        setInterval(checkVersion, 20000);
+    }
 })(window);

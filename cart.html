@@ -56,10 +56,22 @@
              src="images/cart.png">
     </a>
 
-    <a href="profile.html">
-        <img class="profile-icon"
-             src="images/person-circle 2.png">
-    </a>
+    <details class="profile-dropdown">
+        <summary aria-label="Menu profil">
+            <img class="profile-icon" src="images/person-circle 2.png" alt="">
+        </summary>
+
+        <div class="profile-dropdown-menu">
+            <a href="pelanggan-profile.html">
+                <i class="fa-regular fa-user"></i>
+                Profile
+            </a>
+            <a href="signin.html" class="logout-link">
+                <i class="fa-solid fa-right-from-bracket"></i>
+                Log Out
+            </a>
+        </div>
+    </details>
 
 </div>
 
@@ -128,6 +140,27 @@
 
             </div>
 
+            <!-- Tampil jika Admin sudah mengisi tarif ongkir (shipping-area.js) -->
+            <div class="shipping-area" id="shippingArea" hidden>
+
+                <div class="input-row">
+
+                    <div class="input-group">
+                        <label for="district">Distrik</label>
+                        <select id="district" aria-describedby="shippingAreaError"></select>
+                    </div>
+
+                    <div class="input-group">
+                        <label for="village">Kelurahan</label>
+                        <select id="village" aria-describedby="shippingAreaError"></select>
+                    </div>
+
+                </div>
+
+                <small class="field-error" id="shippingAreaError" role="alert"></small>
+
+            </div>
+
         </div>
 
         <!-- ORDER ITEMS -->
@@ -154,6 +187,11 @@
     <div class="summary-row">
         <span>Subtotal</span>
         <span id="subtotalPrice">Rp 300.000</span>
+    </div>
+
+    <div class="summary-row" id="shippingFeeRow" hidden>
+        <span>Ongkir</span>
+        <span id="shippingFee"></span>
     </div>
 
     <div class="summary-row total-price">
@@ -378,6 +416,7 @@
 
 </footer>
 
+<script src="shipping-area.js"></script>
 <script>
 
 // Data pengiriman hanya boleh dilihat Customer yang mengisinya
@@ -398,6 +437,8 @@ function protectShipping(){
     SHIPPING_FIELDS.forEach(field=>{ field.value = ""; });
 
     SweetiisCustomer.clearCheckout();
+
+    SweetiisShipping.render();
 }
 
 // Validasi nama, nomor HP, dan alamat (aturan di customer-account.js)
@@ -430,6 +471,17 @@ function shippingValid(){
             firstInvalid = document.getElementById(id);
         }
     });
+
+    // Distrik & kelurahan (shipping-area.js)
+    let areaError = SweetiisShipping.error();
+
+    document.getElementById("shippingAreaError").textContent = areaError;
+
+    if(areaError && !firstInvalid){
+        firstInvalid = document.getElementById(
+            document.getElementById("district").value ? "village" : "district"
+        );
+    }
 
     if(firstInvalid){ firstInvalid.focus(); }
 
@@ -740,6 +792,12 @@ document.getElementById("totalPrice")
 "Rp " +
 subtotal.toLocaleString("id-ID");
 
+// Ongkir dan total (shipping-area.js)
+document.getElementById("subtotalPrice")
+.setAttribute("data-value", subtotal);
+
+SweetiisShipping.render();
+
 // Elemen paymentAmount bersifat opsional (tidak ada di layout saat ini).
 // Dicek dulu agar tidak memunculkan error "Cannot set properties of null".
 let paymentAmountEl =
@@ -954,5 +1012,6 @@ window.addEventListener("pageshow", function(event){
 </script>
 <script src="cart-badge.js"></script>
 
+<script src="profile-dropdown.js"></script>
 </body>
 </html>

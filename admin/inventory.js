@@ -37,18 +37,15 @@
     /* ---------------- Info sumber & audit ---------------- */
 
     function renderNotes() {
-        var src = Catalog.stockSource();
         $("stockSourceNote").innerHTML =
-            "<span>Stok awal 15 produk bawaan: <strong>" + src.value + " unit</strong>, sesuai " +
-            "<code>produk.stok</code> di PostgreSQL (diperiksa " + A.escapeHtml(A.formatDate(src.checkedAt)) + "). " +
-            "Perubahan stok di halaman ini disimpan di browser (LocalStorage) dan belum tersambung langsung ke PostgreSQL. " +
+            "<span>Stok dan riwayat mutasi tersimpan di database. " +
             "Batas stok menipis: &le; " + Store.LOW_STOCK_THRESHOLD + " unit.</span>";
 
         var issues = Store.auditStock();
         var audit = $("auditNote");
         audit.hidden = issues.length === 0;
         if (issues.length) {
-            audit.innerHTML = "<span><strong>Perhatian:</strong> stok berikut tidak sama dengan stok awal + riwayat mutasi: " +
+            audit.innerHTML = "<span><strong>Perhatian:</strong> stok berikut tidak sama dengan jumlah riwayat mutasinya: " +
                 issues.map(function (i) {
                     return A.escapeHtml(i.name) + " (tercatat " + i.stock + ", seharusnya " + i.expected + ")";
                 }).join(", ") + ". Data tidak diubah otomatis; periksa riwayat mutasi.</span>";

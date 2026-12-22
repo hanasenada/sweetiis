@@ -7,6 +7,7 @@
     <title>Profile Pelanggan - Sweetiis</title>
 
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="pelanggan-profile.css">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
@@ -39,8 +40,8 @@
             </a>
 
             <details class="profile-dropdown">
-                <summary>
-                    <img class="profile-icon" src="images/person-circle 2.png" alt="Profile">
+                <summary aria-label="Menu profil">
+                    <img class="profile-icon" src="images/person-circle 2.png" alt="">
                 </summary>
 
                 <div class="profile-dropdown-menu">
@@ -59,17 +60,30 @@
 
     <main class="customer-container">
 
+        <!-- Kartu profil -->
         <section class="customer-hero-card">
-            <div class="customer-avatar">
-                <a href="#" class="customer-edit-avatar" title="Ubah Foto Profil">
-                    <i class="fa-solid fa-pen"></i>
-                </a>
-            </div>
+            <img class="customer-hero-star customer-hero-star-left" src="images/star.png" alt="">
+            <img class="customer-hero-star customer-hero-star-right" src="images/star.png" alt="">
 
-            <h1 class="customer-name">Cheryl Elby</h1>
-            <span class="customer-badge">Pelanggan Setia</span>
+            <div class="customer-avatar">
+                <span class="customer-initials" id="customerInitials" aria-hidden="true"></span>
+                <img class="customer-photo" id="customerPhoto" alt="Foto profil" hidden>
+                <button type="button" class="customer-edit-avatar" id="photoEdit" title="Ubah Foto Profil" aria-label="Ubah foto profil">
+                    <i class="fa-solid fa-pen"></i>
+                </button>
+                <input type="file" id="photoFile" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" aria-label="Foto profil" hidden>
+            </div>
+            <button type="button" class="customer-photo-remove" id="photoRemove" hidden>Hapus foto</button>
+
+            <h1 class="customer-name" id="customerName">Pelanggan Sweetiis</h1>
+            <!-- Tampil jika data loyalitas sudah ada di database -->
+            <span class="customer-badge" hidden>
+                <i class="fa-solid fa-crown"></i>
+                Pelanggan Setia
+            </span>
         </section>
 
+        <!-- Informasi pribadi -->
         <section class="customer-section">
             <h2 class="customer-section-title">Informasi Pribadi</h2>
 
@@ -80,7 +94,7 @@
                     </div>
                     <div class="customer-info-content">
                         <span class="customer-info-label">Email</span>
-                        <p class="customer-info-value">cheryl.elby@gmail.com</p>
+                        <p class="customer-info-value" id="customerEmail">-</p>
                     </div>
                 </div>
 
@@ -90,7 +104,7 @@
                     </div>
                     <div class="customer-info-content">
                         <span class="customer-info-label">No. Tlpn</span>
-                        <p class="customer-info-value">087757199244</p>
+                        <p class="customer-info-value" id="customerPhone">-</p>
                     </div>
                 </div>
 
@@ -100,41 +114,53 @@
                     </div>
                     <div class="customer-info-content">
                         <span class="customer-info-label">Jenis Kelamin</span>
-                        <p class="customer-info-value">Perempuan</p>
+                        <p class="customer-info-value" id="customerGender">-</p>
                     </div>
                 </div>
             </div>
         </section>
 
+        <!-- Alamat -->
         <section class="customer-section">
             <div class="customer-section-header">
                 <h2 class="customer-section-title">Alamat Saya</h2>
-                <a href="#" class="customer-link-all">Lihat Semua</a>
             </div>
 
             <div class="customer-address-card">
-                <div class="customer-address-top">
-                    <div class="customer-address-title">
-                        <i class="fa-solid fa-house"></i>
-                        <span>Rumah Utama</span>
-                        <span class="customer-utama-badge">UTAMA</span>
-                    </div>
-
-                    <a href="#" class="customer-edit-address">
-                        <i class="fa-solid fa-location-dot"></i>
-                        Ubah
-                    </a>
+                <div class="customer-address-icon">
+                    <i class="fa-solid fa-house"></i>
                 </div>
 
-                <p class="customer-address-text">
-                    Jl. Kebon Jeruk No. 45, RT 05/RW 03. Kelurahan Palmerah,<br>
-                    Kecamatan Palmerah, Jakarta Barat, DKI Jakarta 11480
-                </p>
+                <div class="customer-address-body">
+                    <div class="customer-address-top">
+                        <div class="customer-address-title">
+                            <span>Rumah Utama</span>
+                            <span class="customer-utama-badge">UTAMA</span>
+                        </div>
+
+                        <a href="#" class="customer-edit-address" id="addressEdit" role="button">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                            Ubah
+                        </a>
+                    </div>
+
+                    <p class="customer-address-text" id="customerAddress">Belum ada alamat tersimpan.</p>
+
+                    <form class="customer-address-form" id="addressForm" novalidate hidden>
+                        <textarea id="addressInput" rows="3" maxlength="300"
+                                  aria-label="Alamat" aria-describedby="addressError"
+                                  placeholder="Tulis alamat lengkap Anda"></textarea>
+                        <p class="customer-address-error" id="addressError" role="alert"></p>
+                        <button type="submit">Simpan</button>
+                        <button type="button" class="is-outline" id="addressCancel">Batal</button>
+                    </form>
+                </div>
             </div>
         </section>
 
+        <!-- Pengaturan akun -->
         <section class="customer-section">
-            <h2 class="customer-section-title-muted">Pengaturan Akun</h2>
+            <h2 class="customer-section-title">Pengaturan Akun</h2>
 
             <div class="customer-settings-card">
                 <a href="order-status.html" class="customer-menu-item">
@@ -147,17 +173,8 @@
                     <i class="fa-solid fa-chevron-right customer-menu-arrow"></i>
                 </a>
 
-                <a href="#" class="customer-menu-item">
-                    <div class="customer-menu-left">
-                        <div class="customer-menu-icon">
-                            <i class="fa-solid fa-ticket"></i>
-                        </div>
-                        <span>Voucher Saya</span>
-                    </div>
-                    <i class="fa-solid fa-chevron-right customer-menu-arrow"></i>
-                </a>
 
-                <a href="signin.html" class="customer-menu-item customer-logout-item">
+                <a href="signin.html" class="customer-menu-item customer-logout-item" id="customerLogout">
                     <div class="customer-menu-left">
                         <div class="customer-menu-icon">
                             <i class="fa-solid fa-right-from-bracket"></i>
@@ -171,6 +188,12 @@
 
     </main>
 
+    <script src="toast.js?v=3"></script>
+    <script src="customer-session.js"></script>
+    <script src="customer-account.js"></script>
+    <script src="receipt-store.js?v=3"></script>
+    <script src="pelanggan-profile.js"></script>
+    <script src="profile-dropdown.js"></script>
 </body>
 
 </html>

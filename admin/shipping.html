@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <!-- Hanya bisa dibuka setelah login Admin (lihat ../admin-auth.js) -->
+    <script src="../admin-auth.js?v=3" data-admin-guard></script>
+    <script src="../toast.js?v=3" defer></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ongkir - Sweetiis Admin</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="dashboard.css">
+    <link rel="stylesheet" href="products.css">
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body class="db-body" data-admin-page="shipping" data-admin-title="Ongkir">
+
+    <aside class="db-sidebar" id="dbSidebar"></aside>
+    <div class="db-overlay" id="dbOverlay"></div>
+
+    <div class="db-main">
+        <header class="db-topbar" id="dbTopbar"></header>
+
+        <main class="db-content ad-content">
+
+            <section class="ad-page-head">
+                <div class="db-heading">
+                    <h1>Ongkir</h1>
+                    <p>Atur biaya pengiriman per distrik dan kelurahan.</p>
+                </div>
+                <div class="ad-page-actions">
+                    <button type="button" class="pr-btn-primary" id="addRateBtn">+ Tambah Tarif</button>
+                </div>
+            </section>
+
+            <div class="ad-note" id="rateNote"></div>
+
+            <section class="ad-card">
+                <div class="ad-toolbar">
+                    <label class="pr-search">
+                        <svg class="db-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        <input type="search" id="rateSearch" placeholder="Cari distrik atau kelurahan..." aria-label="Cari distrik atau kelurahan" autocomplete="off">
+                    </label>
+                </div>
+                <div class="ad-table-wrap">
+                    <table class="ad-table">
+                        <thead>
+                            <tr>
+                                <th>Distrik</th>
+                                <th>Kelurahan</th>
+                                <th class="is-num">Ongkir</th>
+                                <th>Status</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rateTableBody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ================= MODAL: TARIF ================= -->
+    <div class="pr-modal" id="rateModal" hidden>
+        <div class="pr-modal-backdrop" data-close></div>
+        <div class="pr-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="rateTitle">
+            <div class="pr-modal-header">
+                <h2 id="rateTitle">Tambah Tarif</h2>
+                <button type="button" class="pr-modal-close" data-close aria-label="Tutup">
+                    <svg class="db-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+            <form id="rateForm" novalidate>
+                <div class="pr-modal-body">
+                    <div class="pr-field">
+                        <label class="pr-label" for="rateDistrict">Distrik</label>
+                        <input type="text" id="rateDistrict" list="districtList" maxlength="100" autocomplete="off" placeholder="Nama distrik">
+                        <datalist id="districtList"></datalist>
+                    </div>
+                    <div class="pr-field">
+                        <label class="pr-label" for="rateVillage">Kelurahan</label>
+                        <input type="text" id="rateVillage" maxlength="100" autocomplete="off" placeholder="Nama kelurahan">
+                    </div>
+                    <div class="pr-field">
+                        <label class="pr-label" for="rateFee">Ongkir (Rp)</label>
+                        <input type="number" id="rateFee" min="0" step="1" inputmode="numeric" placeholder="Contoh: 10000">
+                        <small class="ad-help">Isi 0 untuk gratis ongkir.</small>
+                    </div>
+                    <small class="pr-error" id="rateError" role="alert"></small>
+                </div>
+                <div class="pr-modal-footer">
+                    <button type="button" class="pr-btn-outline" data-close>Batal</button>
+                    <button type="submit" class="pr-btn-primary">Simpan Tarif</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="../products-data.js"></script>
+    <script src="../sweetiis-store.js?v=3"></script>
+    <script src="admin-shell.js"></script>
+    <script src="shipping.js"></script>
+</body>
+</html>

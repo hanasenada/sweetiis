@@ -1,27 +1,18 @@
 /* =========================================================
-   SWEETIIS - FOTO BUKTI PENERIMAAN (MODE DEMO, TANPA BACKEND)
+   SWEETIIS - FOTO BUKTI (PEMBAYARAN & PENERIMAAN)
 
-   Foto disimpan di IndexedDB browser ini, bukan di localStorage,
-   karena satu foto (maks. 5 MB) saja dapat memenuhi localStorage.
-   Foto TIDAK dikirim ke server dan hanya terlihat di browser yang
-   sama. Datanya (status, waktu, dsb.) ada di order.receipts pada
-   sweetiis-store.js dan menunjuk ke foto lewat "imageKey".
-
-   Saat backend tersedia: ganti isi save/load/remove dengan unggahan
-   ke server, lalu isi bukti_penerimaan.path_bukti dengan path dari
-   server. Server wajib memeriksa ulang tipe dan ukuran file.
+   Memeriksa foto sebelum dikirim dan mengambil foto dari server.
+   Pengirimannya ada di sweetiis-store.js dan checkout-order.js.
+   Foto hanya dapat dibuka oleh pemilik pesanan dan Admin; server
+   memeriksa ulang tipe dan ukuran file.
 
    API (semuanya Promise):
-     SweetiisReceipts.read(file)  -> { blob, name, type, size }
-                                     ditolak dengan pesan untuk Customer
-     SweetiisReceipts.save(photo) -> key
-     SweetiisReceipts.load(key)   -> Blob, atau null jika tidak ada
-     SweetiisReceipts.remove(key)
+     SweetiisReceipts.read(file) -> { blob, name, type, size }
+                                    ditolak dengan pesan untuk Customer
+     SweetiisReceipts.load(key)  -> Blob, atau null jika tidak ada
+                                    (key = "imageKey" dari server)
 
-   Pemeriksaan foto dan cara penyimpanan ini juga dipakai bukti
-   pembayaran lewat SweetiisPhotoStore.create() (payment-proof-store.js),
-   tetapi dengan database IndexedDB sendiri, jadi kedua jenis bukti
-   tidak pernah bercampur.
+   SweetiisPaymentProofs (payment-proof-store.js) memakai fungsi yang sama.
 
    Dipakai oleh: customer-orders.js, admin/order-detail.js.
 ========================================================= */
@@ -29,7 +20,6 @@
 (function (global) {
     "use strict";
 
-    var STORE = "photos";
     var MAX_BYTES = 5 * 1024 * 1024;
 
     var FORMAT_ERROR = "Format file tidak didukung. Gunakan foto JPG, JPEG, PNG, atau WebP.";
@@ -84,66 +74,15 @@
         });
     }
 
-    /* ---------------- IndexedDB ---------------- */
+    /* ---------------- Foto dari server ---------------- */
 
-    // Satu penyimpanan foto per jenis bukti (nama database berbeda)
-    function create(dbName, keyPrefix) {
-
-        // Tanpa version: buka versi yang ada (versi baru dibuat bila belum ada)
-        function open(version) {
-            return new Promise(function (resolve, reject) {
-                var request = version ? indexedDB.open(dbName, version) : indexedDB.open(dbName);
-                request.onupgradeneeded = function () {
-                    if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE);
-                };
-                request.onsuccess = function () {
-                    var db = request.result;
-                    if (db.objectStoreNames.contains(STORE)) { resolve(db); return; }
-                    // Database ada tetapi tanpa tempat foto (mis. dibuat alat lain): tambahkan
-                    var next = db.version + 1;
-                    db.close();
-                    open(next).then(resolve, reject);
-                };
-                request.onerror = function () { reject(request.error); };
-            });
-        }
-
-        // work(store) mengembalikan IDBRequest; hasilnya diberikan setelah
-        // transaksi benar-benar selesai
-        function run(mode, work) {
-            return open().then(function (db) {
-                return new Promise(function (resolve, reject) {
-                    var tx = db.transaction(STORE, mode);
-                    var request = work(tx.objectStore(STORE));
-                    tx.oncomplete = function () { db.close(); resolve(request.result); };
-                    tx.onabort = tx.onerror = function () { db.close(); reject(tx.error || request.error); };
-                });
-            });
-        }
-
-        // Kunci selalu baru dan memakai add(), jadi foto lama tidak tertimpa
-        function save(photo) {
-            var key = keyPrefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
-            return readBuffer(photo.blob).then(function (buffer) {
-                return run("readwrite", function (store) {
-                    return store.add({ type: photo.type, data: buffer }, key);
-                });
-            }).then(function () { return key; });
-        }
-
-        function load(key) {
-            return run("readonly", function (store) { return store.get(key); }).then(function (row) {
-                return row ? new Blob([row.data], { type: row.type }) : null;
-            });
-        }
-
-        function remove(key) {
-            return run("readwrite", function (store) { return store.delete(key); });
-        }
-
-        return { read: read, save: save, load: load, remove: remove };
+    function load(key) {
+        return fetch(key).then(function (response) {
+            if (response.status === 404) return null;
+            if (!response.ok) throw new Error("Foto gagal dimuat.");
+            return response.blob();
+        });
     }
 
-    global.SweetiisPhotoStore = { read: read, create: create };
-    global.SweetiisReceipts = create("sweetiisReceipts", "receipt-");
+    global.SweetiisReceipts = { read: read, load: load };
 })(window);

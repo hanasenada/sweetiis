@@ -1,18 +1,9 @@
 /* =========================================================
-   SWEETIIS - AKUN CUSTOMER (MODE DEMO, TANPA BACKEND)
+   SWEETIIS - AKUN CUSTOMER
 
-   Data akun disimpan di localStorage "sweetiisCustomers" browser
-   ini, BUKAN di PostgreSQL. Nama field mengikuti tabel customer
-   (database/02_create_tables.sql): nama, email, no_telepon, alamat.
-   jenis_kelamin belum ada di tabel tersebut; backend perlu menambah
-   kolomnya sebelum data ini dapat dipindahkan.
-
-   - Password tidak disimpan sebagai teks: yang disimpan hanya hash
-     SHA-256 dengan salt acak (fungsi sha256 dari admin-auth.js).
-     Untuk produksi, hash dan pemeriksaan password wajib di server
-     (mis. bcrypt pada kolom password_hash).
-   - Email unik (tanpa membedakan huruf besar/kecil).
-   - Sesi login tetap di customer-session.js; file ini hanya data akun.
+   Data akun disimpan di PostgreSQL (tabel customer) lewat backend.
+   Password di-hash di server dengan bcrypt dan tidak pernah dikirim
+   kembali ke browser. Sesi login ada di customer-session.js.
 
    API:
      SweetiisAccount.validateName(nama)      -> "" atau pesan error
@@ -20,18 +11,20 @@
      SweetiisAccount.validateAddress(alamat) -> "" atau pesan error
      SweetiisAccount.register(data)          -> { ok, error, field }
      SweetiisAccount.verify(email, password) -> profil, atau null
+                                                (pesan di lastError)
      SweetiisAccount.current()               -> profil Customer yang login, atau null
      SweetiisAccount.updateAddress(alamat)   -> { ok, error, profile }
-   Profil tidak pernah memuat hash password.
 
-   register() dan verify() memerlukan admin-auth.js (sha256).
+   Validasi di sini agar pesan langsung tampil saat mengetik; server
+   memeriksa ulang dengan aturan yang sama (backend/src/validate.js).
+
    Wajib dimuat SETELAH customer-session.js.
 ========================================================= */
 
 (function (global) {
     "use strict";
 
-    var STORAGE_KEY = "sweetiisCustomers";
+    var Api = global.SweetiisApi;
     var GENDERS = ["Laki-laki", "Perempuan"];
     var MIN_PASSWORD_LENGTH = 8;
 
@@ -69,135 +62,50 @@
         return "";
     }
 
-    function normalizeEmail(email) {
-        return clean(email).toLowerCase();
-    }
-
-    /* ---------------- Penyimpanan ---------------- */
-
-    function readAll() {
-        try {
-            var list = JSON.parse(localStorage.getItem(STORAGE_KEY));
-            return Array.isArray(list) ? list : [];
-        } catch (e) { return []; }
-    }
-
-    function writeAll(list) {
-        try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-            return true;
-        } catch (e) { return false; }
-    }
-
-    function find(list, email) {
-        email = normalizeEmail(email);
-        for (var i = 0; i < list.length; i++) {
-            if (list[i] && list[i].email === email) return list[i];
-        }
-        return null;
-    }
-
-    // Data yang boleh dipakai halaman (tanpa hash password)
-    function profileOf(account) {
-        return account ? {
-            nama: account.nama,
-            email: account.email,
-            no_telepon: account.no_telepon,
-            jenis_kelamin: account.jenis_kelamin,
-            alamat: account.alamat || ""
-        } : null;
-    }
-
-    function hashPassword(salt, password) {
-        return global.SweetiisAdminAuth.sha256(salt + ":" + password);
-    }
-
-    function randomSalt() {
-        var bytes = new Uint8Array(16);
-        global.crypto.getRandomValues(bytes);
-        return Array.prototype.map.call(bytes, function (b) { return (b < 16 ? "0" : "") + b.toString(16); }).join("");
-    }
-
-    /* ---------------- Registrasi & login ---------------- */
-
-    function fail(error, field) { return { ok: false, error: error, field: field }; }
+    /* ---------------- Akun ---------------- */
 
     function register(data) {
-        var error;
-        if ((error = validateName(data.nama))) return fail(error, "nama");
-
-        var email = normalizeEmail(data.email);
-        if (!email) return fail("Email wajib diisi.", "email");
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 150) return fail("Format email tidak valid.", "email");
-        if (global.SweetiisAdminAuth && global.SweetiisAdminAuth.isAdminEmail(email)) {
-            return fail("Email ini tidak dapat dipakai untuk akun Customer.", "email");
-        }
-
-        if ((error = validatePhone(data.no_telepon))) return fail(error, "no_telepon");
-        if (GENDERS.indexOf(data.jenis_kelamin) === -1) return fail("Pilih jenis kelamin.", "jenis_kelamin");
-
-        var password = String(data.password || "");
-        if (!password) return fail("Password wajib diisi.", "password");
-        if (password.length < MIN_PASSWORD_LENGTH) return fail("Password minimal " + MIN_PASSWORD_LENGTH + " karakter.", "password");
-        if (password !== String(data.confirm || "")) return fail("Konfirmasi password tidak sama.", "confirm");
-
-        if (!global.SweetiisAdminAuth || !global.crypto || !global.crypto.getRandomValues) {
-            return fail("Pendaftaran tidak dapat diproses di browser ini. Muat ulang halaman.");
-        }
-
-        var list = readAll();
-        if (find(list, email)) return fail("Email sudah terdaftar. Silakan login.", "email");
-
-        var salt = randomSalt();
-        var now = new Date().toISOString();
-        list.push({
-            email: email,
-            nama: clean(data.nama),
-            no_telepon: clean(data.no_telepon),
-            jenis_kelamin: data.jenis_kelamin,
-            alamat: "",
-            password: { salt: salt, hash: hashPassword(salt, password) },
-            createdAt: now,
-            updatedAt: now
-        });
-        if (!writeAll(list)) return fail("Akun gagal disimpan. Pastikan penyimpanan browser aktif.");
-        return { ok: true, profile: profileOf(find(list, email)) };
+        return Api.request("POST", "/customer/register", data);
     }
 
-    // Profil jika email dan password cocok, selain itu null
+    // Memeriksa email dan password sekaligus membuat sesi di server
     function verify(email, password) {
-        var account = find(readAll(), email);
-        if (!account || !account.password || !global.SweetiisAdminAuth) return null;
-        return hashPassword(account.password.salt, String(password || "")) === account.password.hash
-            ? profileOf(account) : null;
+        var result = Api.request("POST", "/customer/login", { email: email, password: password });
+        Api.clear();
+        global.SweetiisAccount.lastError = result.ok ? "" : result.error;
+        return result.ok ? result.profile : null;
     }
-
-    /* ---------------- Profil Customer yang login ---------------- */
 
     function current() {
-        var Customer = global.SweetiisCustomer;
-        var email = Customer ? Customer.currentEmail() : "";
-        return email ? profileOf(find(readAll(), email)) : null;
+        return Api.cached("/customer/me").profile || null;
     }
 
-    // Hanya alamat akun yang sedang login. Pesanan lama tidak berubah
-    // karena alamatnya disalin ke pesanan saat checkout.
+    // Pesanan lama tidak berubah karena alamatnya disalin ke pesanan
+    // saat checkout.
     function updateAddress(address) {
         var error = validateAddress(address);
         if (error) return { ok: false, error: error };
-        var Customer = global.SweetiisCustomer;
-        var email = Customer ? Customer.currentEmail() : "";
-        var list = readAll();
-        var account = email ? find(list, email) : null;
-        if (!account) return { ok: false, error: "Silakan login dengan akun Customer terlebih dahulu." };
-        account.alamat = clean(address);
-        account.updatedAt = new Date().toISOString();
-        if (!writeAll(list)) return { ok: false, error: "Alamat gagal disimpan. Pastikan penyimpanan browser aktif." };
-        return { ok: true, profile: profileOf(account) };
+        var result = Api.request("PATCH", "/customer/me", { alamat: address });
+        if (result.ok) Api.changed(["sweetiisSync:profile"]);
+        return result;
+    }
+
+    // photo: hasil SweetiisReceipts.read(). Promise -> { ok, error, profile }
+    function updatePhoto(photo) {
+        return Api.upload("/customer/photo", {}, photo).then(photoSaved);
+    }
+
+    function removePhoto() {
+        return photoSaved(Api.request("DELETE", "/customer/photo"));
+    }
+
+    function photoSaved(result) {
+        if (result.ok) Api.changed(["sweetiisSync:profile"]);
+        return result;
     }
 
     global.SweetiisAccount = {
-        STORAGE_KEY: STORAGE_KEY,
+        lastError: "",
         GENDERS: GENDERS,
         MIN_PASSWORD_LENGTH: MIN_PASSWORD_LENGTH,
         validateName: validateName,
@@ -206,6 +114,8 @@
         register: register,
         verify: verify,
         current: current,
-        updateAddress: updateAddress
+        updateAddress: updateAddress,
+        updatePhoto: updatePhoto,
+        removePhoto: removePhoto
     };
 })(window);

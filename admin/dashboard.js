@@ -1,6 +1,6 @@
 /* =========================================================
    SWEETIIS ADMIN - DASHBOARD
-   Semua angka dihitung dari sweetiisOrders & katalog produk.
+   Semua angka dihitung dari pesanan & produk di database.
    Belum ada transaksi -> nilai 0 (tanpa angka contoh).
    Pendapatan = pesanan dengan pembayaran Verified dan tidak
    dibatalkan.

@@ -8,14 +8,10 @@
      confirm-receipt.html?id=   kirim foto bukti penerimaan
      receipt-sent.html?id=      hasil pengiriman, mengikuti status bukti
 
-   Customer wajib login dan hanya melihat pesanan dengan email yang
-   sama dengan sesinya. Aturan pengiriman bukti ada di
-   sweetiis-store.js. Foto bukti pembayaran disimpan lewat
-   payment-proof-store.js, foto bukti penerimaan lewat receipt-store.js
-   (dua penyimpanan terpisah); pilih foto + pratinjau di photo-picker.js.
-
-   PENTING: pemeriksaan ini berjalan di browser (demo). Di produksi,
-   server wajib memeriksa pemilik pesanan dan status pesanan.
+   Customer wajib login dan hanya menerima pesanannya sendiri dari
+   server. Pemeriksaan di sini menentukan tombol yang tampil; pemilik
+   dan status pesanan diperiksa lagi oleh server saat bukti dikirim.
+   Pilih foto + pratinjau ada di photo-picker.js.
 ========================================================= */
 
 (function (global) {
@@ -225,7 +221,9 @@
                     "</dl></div>" +
                     '<div class="co-info is-wide"><h3>Alamat Pengiriman</h3><p>' + esc(order.shipping.address || "-") + "</p></div>" +
                 "</div>" +
-                '<dl class="co-rows">' + row("Total", rupiah(order.total), "is-total") + "</dl>" +
+                '<dl class="co-rows">' +
+                    (order.shippingFee ? row("Subtotal", rupiah(order.subtotal)) + row("Ongkir", rupiah(order.shippingFee)) : "") +
+                    row("Total", rupiah(order.total), "is-total") + "</dl>" +
             "</section>" + paymentHtml(order) + receiptHtml(order);
     }
 
@@ -291,8 +289,8 @@
     }
 
     /* ---------------- Kirim foto bukti ----------------
-       Satu alur kirim untuk dua jenis bukti. Aturan (Store), tempat
-       foto (IndexedDB), dan halaman tujuannya tetap terpisah. */
+       Satu alur kirim untuk dua jenis bukti; aturan (Store) dan
+       halaman tujuannya terpisah. */
 
     var UPLOAD = {
         confirm: {
@@ -300,7 +298,7 @@
             label: "Kirim Bukti",
             missing: "Pilih foto bukti penerimaan terlebih dahulu.",
             check: function (order) { return Store.checkReceipt(order, Customer.currentEmail()); },
-            add: function (photo) { return Store.addReceipt(orderId, Customer.currentEmail(), photo); },
+            add: function (photo) { return Store.addReceipt(orderId, photo); },
             done: function () { location.replace(url("receipt-sent.html", orderId)); }
         },
         payment: {
@@ -308,7 +306,7 @@
             label: "Kirim Bukti Pembayaran",
             missing: "Unggah foto bukti pembayaran terlebih dahulu.",
             check: function (order) { return Store.checkPayment(order, Customer.currentEmail()); },
-            add: function (photo) { return Store.submitPayment(orderId, Customer.currentEmail(), selectedMethod(), photo); },
+            add: function (photo) { return Store.submitPayment(orderId, selectedMethod(), photo); },
             done: function () {
                 if (global.SweetiisToast) {
                     global.SweetiisToast.queue("Bukti pembayaran terkirim", "Bukti pembayaran sedang menunggu verifikasi Admin.");
@@ -346,16 +344,7 @@
         setSending(true);
         picker.showError("");
 
-        var photos = upload.photos();
-        photos.save(photo).then(function (key) {
-            var result = upload.add({ key: key, name: photo.name, type: photo.type, size: photo.size });
-            if (result.ok) return result;
-            // Data bukti gagal dicatat: jangan tinggalkan foto tanpa pesanan
-            return photos.remove(key).then(null, function () { /* abaikan */ })
-                .then(function () { return result; });
-        }, function () {
-            return { ok: false, error: "Foto gagal disimpan di browser ini. Periksa ruang penyimpanan, lalu coba lagi." };
-        }).then(function (result) {
+        upload.add(photo).then(function (result) {
             if (result.ok) {
                 upload.done();
                 return;

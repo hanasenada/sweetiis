@@ -2,21 +2,8 @@
    SWEETIIS - PROFIL PELANGGAN (profile.html)
 
    Data diambil dari akun Customer yang sedang login
-   (customer-account.js, localStorage "sweetiisCustomers" - mode demo,
-   belum dari database). Data yang memang belum ada tampil sebagai
-   "Belum tersedia".
-
-   Titik integrasi (dipanggil setelah data diterima dari backend):
-
-     SweetiisProfile.setCustomer(customer)
-
-   Nama field mengikuti tabel customer di
-   database/02_create_tables.sql: nama, email, no_telepon, alamat,
-   ditambah jenis_kelamin (kolomnya belum ada di database).
-   Data dianggap valid jika nama atau email terisi; selain itu
-   (mis. null atau {}) halaman kembali ke tampilan tanpa data.
-   Jika response backend memakai nama field lain, sesuaikan di
-   pemanggilnya. Jangan kirim password_hash ke browser.
+   (customer-account.js -> tabel customer di database). Data yang
+   belum diisi tampil sebagai "Belum tersedia".
 
    Badge "Pelanggan Setia" hanya tampil jika pelanggan_setia bernilai
    true. Tabel customer belum memiliki data loyalitas, jadi badge

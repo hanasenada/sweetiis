@@ -2,7 +2,7 @@
    SWEETIIS - SINKRONISASI KATALOG (CUSTOMER)
 
    Halaman Customer membaca katalog yang sama dengan Admin
-   (products-data.js -> localStorage "sweetiisProducts").
+   (products-data.js -> backend, tabel produk).
 
    - products.html : daftar produk dibangun dari katalog;
                      hanya produk berstatus Active yang tampil.
@@ -407,10 +407,9 @@
             img.alt = product.name;
         }
         if (tag) { tag.textContent = "Rp." + formatNumber(product.price); tag.style.display = ""; }
-        // Latar blur bawaan CSS tetap dipakai, kecuali gambar diganti Admin
+        // Latar blur bawaan CSS tetap dipakai, kecuali foto diunggah Admin
         // atau produk baru (tidak punya halaman detail sendiri).
-        var original = Catalog.defaults().filter(function (d) { return d.id === product.id; })[0];
-        if (product.image && (!product.detailPage || !original || original.image !== product.image)) {
+        if (product.image && (!product.detailPage || !/^images\//.test(product.image))) {
             setDetailBackground(section, imageOf(product));
         }
         if (params.get("id") || !product.detailPage) document.title = product.name + " - Sweetiis";
