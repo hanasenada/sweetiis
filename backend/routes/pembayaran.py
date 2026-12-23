@@ -37,7 +37,7 @@ pembayaran_bp = Blueprint("pembayaran", __name__, url_prefix="/api/pembayaran")
 
 
 def kirim_bukti(bayar):
-    """Kirim file bukti dari uploads/pembayaran/ (bukan folder publik)."""
+    """Kirim file bukti dari bucket PRIVATE (lewat backend, tanpa URL publik)."""
     return kirim_file_privat(bayar.bukti_pembayaran, "pembayaran", bayar.mime_type)
 
 

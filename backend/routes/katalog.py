@@ -5,18 +5,20 @@
                                     lihat services/katalog.py)
   GET /api/produk/<id>              Detail produk Active
   GET /api/produk/slug/<slug>       Detail produk Active berdasarkan slug
-  GET /uploads/produk/<file>        Gambar produk hasil upload
+  GET /uploads/produk/<file>        Gambar produk hasil upload: file lokal lama
+                                    dilayani langsung; file di Supabase ->
+                                    302 ke URL publik bucket produk
 
 Produk berstatus Draft tidak pernah tampil di sini.
 """
 
-from flask import Blueprint, send_from_directory
+from flask import Blueprint, redirect, send_from_directory
 from sqlalchemy import select
 
 from extensions import db
 from models import Kategori, Produk
 from services.katalog import produk_dict, search_produk
-from services.upload import upload_root
+from services import storage
 from utils.responses import ApiError, success
 
 katalog_bp = Blueprint("katalog", __name__)
@@ -53,7 +55,15 @@ def detail_produk_slug(slug):
 
 @katalog_bp.get("/uploads/produk/<path:filename>")
 def gambar_produk(filename):
-    # Hanya folder produk yang publik. Bukti pembayaran/penerimaan nanti
-    # disimpan di folder lain yang TIDAK dapat diakses dari sini.
-    # send_from_directory menolak path di luar folder (../).
-    return send_from_directory(upload_root() / "produk", filename, max_age=86400)
+    # Hanya foto produk yang publik. Bukti pembayaran/penerimaan ada di
+    # bucket/folder PRIVATE yang TIDAK dapat diakses dari sini.
+    # Nama divalidasi ketat (tanpa /, \, ..) sebelum dipakai.
+    if not storage.nama_aman(filename):
+        raise ApiError("Gambar tidak ditemukan.", 404)
+    if storage.file_lokal("produk", filename) is not None:  # file lama (transisi)
+        return send_from_directory(storage.upload_root() / "produk", filename, max_age=86400)
+    if storage.mode() == "supabase":
+        response = redirect(storage.url_publik(filename), 302)
+        response.headers["Cache-Control"] = "public, max-age=86400"
+        return response
+    raise ApiError("Gambar tidak ditemukan.", 404)

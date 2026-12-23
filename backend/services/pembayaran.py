@@ -12,10 +12,14 @@ Upload bukti (Customer pemilik pesanan):
 - Metode: QRIS atau Transfer Bank. Jumlah bayar = total_harga pesanan dari
   database (jika dikirim, harus sama persis).
 - File lewat services/upload.save_image (Pillow, 5 MB, JPEG/PNG/WebP statis,
-  EXIF/GPS dihapus) ke uploads/pembayaran/. Bukti lama TIDAK pernah ditimpa
-  atau dihapus: setiap upload = baris pembayaran baru + file baru.
-- Jika penyimpanan ke database gagal, file yang baru tersimpan dihapus lagi
-  (tidak ada file yatim).
+  EXIF/GPS dihapus) ke bucket PRIVATE bukti-pembayaran (Supabase) atau
+  uploads/pembayaran/ (lokal); path di database tetap uploads/pembayaran/<nama>.
+  Bukti lama TIDAK pernah ditimpa atau dihapus: setiap upload = baris
+  pembayaran baru + file baru.
+- Upload file gagal -> 503, tidak ada baris database. Database gagal setelah
+  file tersimpan -> HANYA file baru itu yang dihapus; jika penghapusan juga
+  gagal, dicatat OBJEK_YATIM di log (database dan Supabase bukan satu
+  transaksi atomik).
 
 Verifikasi (Admin), SATU transaksi:
   kunci pesanan -> kunci pembayaran -> cek Pending -> cek pesanan Waiting

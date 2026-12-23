@@ -1,7 +1,10 @@
-"""Penyimpanan file gambar di server.
+"""Validasi dan penyimpanan file gambar upload.
 
-File disimpan di folder UPLOAD_FOLDER (default backend/uploads/), sedangkan
-database hanya menyimpan path relatif dan metadatanya.
+File disimpan lewat services/storage.py: Supabase Storage (bucket produk /
+bukti-pembayaran / penerimaan) bila SUPABASE_URL dan SUPABASE_SECRET_KEY
+diisi, atau folder UPLOAD_FOLDER (default backend/uploads/) untuk
+pengembangan. Database hanya menyimpan path relatif uploads/<subfolder>/<nama>
+dan metadatanya (format sama seperti sebelumnya).
 
 Keamanan:
 - Jenis file ditentukan dari ISI file, bukan dari nama file atau
@@ -30,17 +33,18 @@ Keamanan:
   sebagai path (mencegah path traversal dan penimpaan file lain).
 """
 
-import os
 import secrets
 import warnings
 from io import BytesIO
 from pathlib import Path
 
-from flask import current_app
+from flask import Response, current_app
 from PIL import Image, ImageOps
 from werkzeug.utils import secure_filename
 
 from models.constants import UKURAN_FILE_MAKS
+from services import storage
+from services.storage import PenyimpananGagal
 from utils.responses import ApiError
 
 _EXTENSIONS = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
@@ -185,7 +189,11 @@ def strip_metadata(data, mime_type, max_bytes=None):
 
 
 def upload_root():
-    return Path(current_app.config["UPLOAD_FOLDER"]).resolve()
+    return storage.upload_root()
+
+
+def _penyimpanan_tidak_tersedia():
+    return ApiError("Penyimpanan file sedang tidak tersedia. Silakan coba lagi beberapa saat lagi.", 503)
 
 
 def save_image(file_storage, subfolder, prefix):
@@ -214,13 +222,14 @@ def save_image(file_storage, subfolder, prefix):
     if len(data) > UKURAN_FILE_MAKS:  # pengaman ganda; strip_metadata sudah menjamin
         raise _too_large()
 
-    folder = upload_root() / subfolder
-    folder.mkdir(parents=True, exist_ok=True)
     filename = f"{secure_filename(prefix)[:40] or 'file'}-{secrets.token_hex(8)}{_EXTENSIONS[mime_type]}"
-    target = folder / filename
-    temporary = target.with_suffix(target.suffix + ".tmp")
-    temporary.write_bytes(data)
-    os.replace(temporary, target)  # file baru muncul utuh, tidak setengah tertulis
+    try:
+        # Supabase: x-upsert false (tidak pernah menimpa); lokal: tulis atomik.
+        # Gagal di sini -> belum ada baris database yang merujuk file ini.
+        storage.simpan(subfolder, filename, data, mime_type)
+    except PenyimpananGagal as exc:
+        current_app.logger.error("Upload %s/%s gagal: %s", subfolder, filename, exc)
+        raise _penyimpanan_tidak_tersedia() from None
 
     return {
         "path": f"uploads/{subfolder}/{filename}",
@@ -233,40 +242,41 @@ def save_image(file_storage, subfolder, prefix):
 
 
 def delete_upload(relative_path):
-    """Hapus file hasil upload. Path di luar folder uploads/ (misalnya gambar
-    bawaan frontend images/...) tidak pernah dihapus."""
-    if not relative_path or not relative_path.startswith("uploads/"):
+    """Hapus file hasil upload (Supabase dan/atau file lokal lama). Path di
+    luar uploads/<subfolder>/ (misalnya gambar bawaan frontend images/...)
+    tidak pernah dihapus. Gagal -> dicatat sebagai OBJEK_YATIM."""
+    bagian = storage.urai_path(relative_path)
+    if bagian is None:
         return False
-    root = upload_root()
-    target = (root / relative_path[len("uploads/"):]).resolve()
-    if root not in target.parents or not target.is_file():
-        return False
-    try:
-        target.unlink()
+    if storage.hapus(*bagian):
         return True
-    except OSError:
-        current_app.logger.warning("Gagal menghapus file upload lama: %s", relative_path)
-        return False
+    storage.catat_objek_yatim(*bagian, "penghapusan gagal")
+    return False
 
 
 def kirim_file_privat(relative_path, subfolder, mime_type=None):
     """Kirim file upload PRIVAT (bukti pembayaran / bukti penerimaan).
 
-    Hanya file langsung di uploads/<subfolder>/ yang dilayani; path lain
-    (mis. data contoh 'sample/...' atau upaya path traversal) dijawab 404.
+    Backend menjadi proxy: file diambil dari bucket PRIVATE dengan secret key
+    di server (atau dari folder lokal untuk file lama), lalu dikirim ke
+    browser. Tidak ada URL publik/signed URL yang keluar ke browser.
+    Hanya path uploads/<subfolder>/<nama> yang dilayani; path lain (mis.
+    data contoh 'sample/...' atau upaya path traversal) dijawab 404.
     Pemanggil WAJIB sudah memeriksa hak akses (pemilik pesanan atau Admin).
     Respons tidak boleh di-cache (data pribadi)."""
-    from flask import send_file
-
-    prefix = f"uploads/{subfolder}/"
-    rel = relative_path or ""
-    if not rel.startswith(prefix):
+    bagian = storage.urai_path(relative_path)
+    if bagian is None or bagian[0] != subfolder:
         raise ApiError("File bukti tidak tersedia.", 404)
-    root = (upload_root() / subfolder).resolve()
-    target = (upload_root() / rel[len("uploads/"):]).resolve()
-    if target.parent != root or not target.is_file():
+    try:
+        data = storage.baca(*bagian)
+    except PenyimpananGagal as exc:
+        current_app.logger.error("Baca bukti %s/%s gagal: %s", subfolder, bagian[1], exc)
+        raise _penyimpanan_tidak_tersedia() from None
+    if data is None:
         raise ApiError("File bukti tidak tersedia.", 404)
-    response = send_file(target, mimetype=mime_type or None, download_name=Path(rel).name,
-                         as_attachment=False, max_age=0)
+    nama = Path(bagian[1]).name
+    response = Response(data, mimetype=mime_type or "application/octet-stream")
+    response.headers["Content-Disposition"] = f'inline; filename="{nama}"'
     response.headers["Cache-Control"] = "private, no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
     return response

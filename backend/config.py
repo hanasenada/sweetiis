@@ -1,11 +1,13 @@
 
 import os
+import re
 from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from dotenv import load_dotenv
 from sqlalchemy.engine import URL
+from urllib.parse import urlsplit
 
 # Lokasi folder backend
 BASE_DIR = Path(__file__).resolve().parent
@@ -77,6 +79,42 @@ def periksa_lingkungan(lingkungan, db_name, debug_aktif):
             "Mode production menolak FLASK_DEBUG aktif (debugger Werkzeug berbahaya). "
             "Set FLASK_DEBUG=false."
         )
+
+
+_NAMA_BUCKET = re.compile(r"^[a-z0-9][a-z0-9._-]{1,62}$")
+_HOST_LOKAL = ("localhost", "127.0.0.1")
+
+
+def tentukan_penyimpanan(lingkungan, supabase_url, secret_key, upload_folder, buckets):
+    """Mengembalikan "supabase" atau "local". Konfigurasi setengah jadi atau
+    tidak aman ditolak saat start (pesan tanpa isi secret key)."""
+    if bool(supabase_url) != bool(secret_key):
+        kurang = "SUPABASE_SECRET_KEY" if supabase_url else "SUPABASE_URL"
+        raise KonfigurasiDitolak(
+            f"Konfigurasi Supabase Storage belum lengkap: {kurang} kosong. Isi "
+            "SUPABASE_URL dan SUPABASE_SECRET_KEY bersama-sama, atau kosongkan keduanya."
+        )
+    if supabase_url:
+        bagian = urlsplit(supabase_url)
+        aman = bagian.scheme == "https" or (bagian.scheme == "http" and bagian.hostname in _HOST_LOKAL)
+        if not aman or not bagian.hostname or bagian.path not in ("", "/") or bagian.query:
+            raise KonfigurasiDitolak(
+                "SUPABASE_URL harus berupa Project URL https, mis. https://<ref>.supabase.co "
+                "(tanpa /storage/v1 atau path lain)."
+            )
+        for nama_env, nilai in buckets.items():
+            if not _NAMA_BUCKET.match(nilai):
+                raise KonfigurasiDitolak(f"{nama_env}={nilai!r} bukan nama bucket yang valid.")
+        if len(set(buckets.values())) != len(buckets):
+            raise KonfigurasiDitolak("Bucket produk, pembayaran, dan penerimaan harus berbeda.")
+        return "supabase"
+    if lingkungan == "production" and not upload_folder:
+        raise KonfigurasiDitolak(
+            "Mode production membutuhkan Supabase Storage (SUPABASE_URL dan "
+            "SUPABASE_SECRET_KEY) atau UPLOAD_FOLDER yang menunjuk ke folder permanen. "
+            "Tanpa itu, foto dan bukti pembayaran hilang saat server di-restart."
+        )
+    return "local"
 
 
 def build_database_url():
@@ -203,6 +241,25 @@ class Config:
     # Folder file upload di server (database hanya menyimpan path-nya).
     # Dapat diganti lewat UPLOAD_FOLDER di .env.
     UPLOAD_FOLDER = os.getenv("UPLOAD_FOLDER") or str(BASE_DIR / "uploads")
+
+    # Supabase Storage (lihat services/storage.py). Diisi keduanya -> file
+    # baru disimpan di bucket Supabase; kosong keduanya -> folder
+    # UPLOAD_FOLDER (pengembangan). SUPABASE_SECRET_KEY hanya dipakai di
+    # server, tidak pernah dikirim ke browser atau dicatat di log.
+    # Bucket produk PUBLIC; bucket bukti pembayaran/penerimaan PRIVATE
+    # (dilayani lewat backend dengan pemeriksaan hak akses).
+    SUPABASE_URL = (os.getenv("SUPABASE_URL") or "").strip().rstrip("/")
+    SUPABASE_SECRET_KEY = (os.getenv("SUPABASE_SECRET_KEY") or "").strip()
+    SUPABASE_BUCKET_PRODUK = (os.getenv("SUPABASE_BUCKET_PRODUK") or "produk").strip()
+    SUPABASE_BUCKET_PEMBAYARAN = (os.getenv("SUPABASE_BUCKET_PEMBAYARAN") or "bukti-pembayaran").strip()
+    SUPABASE_BUCKET_PENERIMAAN = (os.getenv("SUPABASE_BUCKET_PENERIMAAN") or "penerimaan").strip()
+    SUPABASE_TIMEOUT = int(os.getenv("SUPABASE_TIMEOUT", "20"))  # detik per request
+    STORAGE_BACKEND = tentukan_penyimpanan(
+        SWEETIIS_ENV, SUPABASE_URL, SUPABASE_SECRET_KEY, os.getenv("UPLOAD_FOLDER"),
+        {"SUPABASE_BUCKET_PRODUK": SUPABASE_BUCKET_PRODUK,
+         "SUPABASE_BUCKET_PEMBAYARAN": SUPABASE_BUCKET_PEMBAYARAN,
+         "SUPABASE_BUCKET_PENERIMAAN": SUPABASE_BUCKET_PENERIMAAN},
+    )
 
     # Folder website (HTML/CSS/JS/images) yang disajikan Flask dari origin
     # yang sama dengan API. Hanya daftar izin di routes/frontend.py yang

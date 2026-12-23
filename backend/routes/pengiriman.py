@@ -41,7 +41,7 @@ pengiriman_bp = Blueprint("pengiriman", __name__, url_prefix="/api")
 
 
 def kirim_foto_penerimaan(bukti):
-    """Kirim foto dari uploads/penerimaan/ (bukan folder publik)."""
+    """Kirim foto dari bucket PRIVATE (lewat backend, tanpa URL publik)."""
     return kirim_file_privat(bukti.path_bukti, "penerimaan", bukti.mime_type)
 
 

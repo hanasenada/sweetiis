@@ -8,9 +8,11 @@ Upload (Customer pemilik pesanan):
   boleh mengunggah bukti baru selama pesanan masih Shipped (tanpa batas
   waktu; tidak ada stok yang ditahan pada tahap ini).
 - File lewat services/upload.save_image (Pillow, 5 MB, JPEG/PNG/WebP
-  statis, EXIF/GPS dan metadata dihapus) ke uploads/penerimaan/. Bukti lama
-  TIDAK pernah ditimpa atau dihapus: setiap upload = baris baru + file baru.
-- Jika penyimpanan ke database gagal, file yang baru tersimpan dihapus lagi.
+  statis, EXIF/GPS dan metadata dihapus) ke bucket PRIVATE penerimaan
+  (Supabase) atau uploads/penerimaan/ (lokal). Bukti lama TIDAK pernah
+  ditimpa atau dihapus: setiap upload = baris baru + file baru.
+- Upload file gagal -> 503, tidak ada baris database. Database gagal setelah
+  file tersimpan -> HANYA file baru itu yang dihapus (gagal -> OBJEK_YATIM).
 - Upload saja TIDAK menyelesaikan pesanan; harus disetujui Admin.
 - Header Idempotency-Key (opsional): kiriman ulang dengan UUID yang sama
   (retry setelah koneksi putus) mengembalikan bukti yang sama tanpa baris

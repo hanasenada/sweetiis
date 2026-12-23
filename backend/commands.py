@@ -10,6 +10,15 @@ Jalankan dari folder project (C:\\Users\\ASUS\\sweetiis) dengan venv:
       Menghapus file session login yang sudah kedaluwarsa dari
       backend/instance/sessions/ (aman dijalankan kapan saja).
 
+  flask --app backend/app storage-yatim
+      Mendaftar objek di bucket Supabase yang tidak dirujuk database
+      (mis. tersisa setelah log OBJEK_YATIM). HANYA MEMBACA, tidak menghapus.
+
+  flask --app backend/app storage-salin-lokal [--jalankan]
+      Menyalin file upload lama dari UPLOAD_FOLDER ke bucket Supabase dengan
+      nama yang sama (database tidak berubah, file lokal tidak dihapus, objek
+      yang sudah ada tidak ditimpa). Tanpa --jalankan hanya menampilkan rencana.
+
   flask --app backend/app set-admin-password [--email <email admin>] [--database sweetiis_db]
       Mengganti password_hash satu Admin. Password diketik di terminal
       (tidak tampil dan tidak masuk riwayat terminal), lalu disimpan
@@ -179,6 +188,77 @@ def register_commands(app):
                 gagal += 1
                 click.echo(f"  #{pesanan_id} gagal: {type(exc).__name__}", err=True)
         click.echo(f"Selesai: {dibatalkan} dibatalkan, {dilewati} dilewati, {gagal} gagal.")
+        if gagal:
+            raise SystemExit(1)
+
+    def _path_terpakai():
+        """Semua path uploads/... yang dirujuk database (transaksi READ ONLY)."""
+        with db.engine.connect() as conn:
+            conn.execute(text("SET TRANSACTION READ ONLY"))
+            rows = conn.execute(text(
+                "SELECT gambar_produk FROM produk WHERE gambar_produk LIKE 'uploads/%' "
+                "UNION SELECT bukti_pembayaran FROM pembayaran "
+                "UNION SELECT path_bukti FROM bukti_penerimaan")).scalars().all()
+            conn.rollback()
+        return set(rows)
+
+    @app.cli.command("storage-yatim")
+    def storage_yatim():
+        """Daftar objek Supabase yang tidak dirujuk database (HANYA MEMBACA,
+        tidak menghapus apa pun). Cocokkan dengan log OBJEK_YATIM."""
+        from services import storage
+
+        if storage.mode() != "supabase":
+            click.echo("Supabase Storage tidak aktif (SUPABASE_URL/SUPABASE_SECRET_KEY kosong).")
+            return
+        terpakai = _path_terpakai()
+        total = 0
+        for subfolder in storage.SUBFOLDER_BUCKET:
+            nama = storage.daftar_objek(subfolder)
+            yatim = [n for n in nama if storage.path_db(subfolder, n) not in terpakai]
+            total += len(yatim)
+            click.echo(f"{storage.bucket(subfolder)}: {len(nama)} objek, {len(yatim)} tidak dirujuk")
+            for n in yatim:
+                click.echo(f"  {n}")
+        click.echo(f"Selesai. {total} objek tidak dirujuk (tidak ada yang dihapus).")
+
+    @app.cli.command("storage-salin-lokal")
+    @click.option("--jalankan", is_flag=True, help="Benar-benar mengunggah. Tanpa ini hanya menampilkan rencana.")
+    def storage_salin_lokal(jalankan):
+        """Salin file upload LAMA dari UPLOAD_FOLDER ke bucket Supabase dengan
+        nama yang sama, hanya file yang dirujuk database. Database tidak
+        diubah, file lokal tidak dihapus, objek yang sudah ada tidak ditimpa."""
+        from services import storage
+
+        if storage.mode() != "supabase":
+            click.echo("Supabase Storage tidak aktif (SUPABASE_URL/SUPABASE_SECRET_KEY kosong).")
+            raise SystemExit(1)
+        rencana = []
+        for path in sorted(_path_terpakai()):
+            bagian = storage.urai_path(path)
+            if bagian and storage.file_lokal(*bagian) is not None:
+                rencana.append(bagian)
+        click.echo(f"{len(rencana)} file lokal dirujuk database.")
+        if not jalankan:
+            for subfolder, nama in rencana:
+                click.echo(f"  {subfolder}/{nama} -> {storage.bucket(subfolder)}")
+            click.echo("Mode rencana: tidak ada yang diunggah. Tambahkan --jalankan untuk mengunggah.")
+            return
+        import mimetypes
+
+        berhasil = ada = gagal = 0
+        for subfolder, nama in rencana:
+            if storage._sb_baca(subfolder, nama) is not None:
+                ada += 1
+                continue
+            mime = mimetypes.guess_type(nama)[0] or "application/octet-stream"
+            try:
+                storage._sb_simpan(subfolder, nama, storage.file_lokal(subfolder, nama).read_bytes(), mime)
+                berhasil += 1
+            except storage.PenyimpananGagal as exc:
+                gagal += 1
+                click.echo(f"  {subfolder}/{nama} gagal: {exc}", err=True)
+        click.echo(f"Selesai: {berhasil} diunggah, {ada} sudah ada, {gagal} gagal.")
         if gagal:
             raise SystemExit(1)
 
